@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "title": "冒烟",
+  "style": "lego",
+  "theme": "ink",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 1,
+  "shots": [
+    {
+      "say": "一块砖落下。",
+      "durationHint": 1.6,
+      "camera": { "move": "orbit", "orbitDeg": 8 },
+      "scene": {
+        "animation": "build",
+        "props": [
+          { "kind": "ground", "size": 0.6 },
+          { "kind": "house", "at": [0, 0] },
+          { "kind": "tree", "at": [5, 1] }
+        ]
+      }
+    }
+  ]
+}

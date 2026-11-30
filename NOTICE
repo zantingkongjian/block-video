@@ -1,0 +1,64 @@
+block-video
+Copyright (c) 2026 block-video contributors
+Licensed under the MIT License (see LICENSE).
+
+This project is not affiliated with the LEGO Group, Mojang, Microsoft, or
+the authors of the tools listed below. LEGO is a trademark of the LEGO Group.
+Minecraft is a trademark of Mojang Synergies AB / Microsoft. No official
+brick geometry, part library, game texture, logo, or character is bundled.
+
+Third-party software and assets
+-------------------------------
+
+- three.js (MIT)
+  https://github.com/mrdoob/three.js
+  Used for the in-browser 3D renderer, including RoundedBoxGeometry and,
+  optionally, LDrawLoader.
+
+- Playwright (Apache License 2.0)
+  https://github.com/microsoft/playwright
+  Used to drive headless Chromium and capture deterministic frames.
+
+- Ajv (MIT)
+  https://github.com/ajv-validator/ajv
+  Used to validate storyboard JSON against schema/storyboard.schema.json.
+
+- FFmpeg (external program; typical builds are LGPL and/or GPL)
+  https://ffmpeg.org
+  Invoked as a subprocess to encode H.264, AAC, burn ASS subtitles, and mix
+  audio. Not vendored.
+
+- edge-tts (GPL-3.0), optional, not vendored
+  https://github.com/rany2/edge-tts
+  scripts/tts_edge.py is an original helper that calls the public Python API
+  when the package is installed. The default voice path uses Microsoft’s
+  online Edge neural voices. Those voices are a networked service; their
+  commercial-use terms are not clear. Render with --no-tts and your own
+  audio if you need a license you control. Do not treat this repository as
+  granting any right to the online voices.
+
+- Noto Sans SC / Noto Sans CJK (SIL Open Font License 1.1)
+  https://github.com/notofonts/noto-cjk
+  Downloaded on demand for burned-in subtitles and block text. Not committed.
+  A system CJK font is used if the download is unavailable.
+
+- LDraw file format and, optionally, the official LDraw Parts Library
+  https://library.ldraw.org
+  The parts library is not bundled. scripts/download-ldraw.sh can fetch it.
+  Redistribution of that library follows its own terms (CC BY 4.0 for the
+  current official library; verify before redistributing).
+
+Ideas, not copied code
+----------------------
+
+- Storyboard JSON, TTS caching, and FFmpeg compose steps follow the author’s
+  earlier script2video prototype (storyboard in, deterministic media out).
+
+- The script → storyboard → TTS → subtitles → FFmpeg shape is a common
+  pattern also used by MoneyPrinterTurbo (MIT). No MoneyPrinterTurbo source
+  is included. ClipForge (AGPL) is not used.
+
+- The headless three.js frame loop (time as the only animation input, then
+  FFmpeg) is informed by artemnovitckii/claude-animation-skills, skill
+  “minecraft” (MIT). No source from that repository is copied. Voxel textures
+  here are drawn in code at 16×16; they are not Mojang assets.

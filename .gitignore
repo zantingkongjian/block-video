@@ -1,0 +1,14 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+out/
+cache/
+.spike/
+test-out/
+*.log
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
+ldraw/

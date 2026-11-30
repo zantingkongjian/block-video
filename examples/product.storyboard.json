@@ -1,0 +1,49 @@
+{
+  "v": 1,
+  "title": "方寸相机",
+  "style": "lego",
+  "theme": "studio",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 5,
+  "shots": [
+    {
+      "say": "这是一块会自己搭好的相机。",
+      "durationHint": 3.2,
+      "camera": { "move": "orbit", "orbitDeg": 14 },
+      "scene": {
+        "animation": "build",
+        "props": [
+          { "kind": "ground", "size": 0.8 },
+          { "kind": "platform", "at": [0, 0] }
+        ]
+      }
+    },
+    {
+      "say": "按下，它记下眼前的一块光。",
+      "durationHint": 3,
+      "camera": { "move": "dolly-in", "dolly": 0.88 },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          { "kind": "ground", "size": 0.7 },
+          { "kind": "platform", "at": [0, 0] }
+        ]
+      }
+    },
+    {
+      "say": "方寸之间，收成一段片子。",
+      "durationHint": 3,
+      "camera": { "move": "crane" },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          { "kind": "ground", "size": 0.85 },
+          { "kind": "platform", "at": [0, 0] },
+          { "kind": "tree", "at": [5, -1] }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "v": 1,
+  "title": "夜里的城市还亮着灯",
+  "style": "lego",
+  "theme": "ink",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 7,
+  "shots": [
+    {
+      "say": "夜里的城市还亮着灯。",
+      "durationHint": 3.2,
+      "camera": {
+        "move": "orbit",
+        "orbitDeg": 12
+      },
+      "scene": {
+        "animation": "build",
+        "props": [
+          {
+            "kind": "ground"
+          },
+          {
+            "kind": "tower",
+            "at": [
+              -5,
+              -2
+            ],
+            "height": 9
+          },
+          {
+            "kind": "tower",
+            "at": [
+              4,
+              -3
+            ],
+            "height": 6
+          },
+          {
+            "kind": "house",
+            "at": [
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "say": "树下站着一个人。",
+      "durationHint": 2.7,
+      "camera": {
+        "move": "dolly-in",
+        "orbitDeg": 12
+      },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          {
+            "kind": "ground"
+          },
+          {
+            "kind": "platform",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "tree",
+            "at": [
+              5,
+              1
+            ]
+          },
+          {
+            "kind": "character",
+            "at": [
+              -2,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "say": "他沿着路走，决定少做一件事。",
+      "durationHint": 4.2,
+      "camera": {
+        "move": "crane",
+        "orbitDeg": 12
+      },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          {
+            "kind": "ground"
+          },
+          {
+            "kind": "platform",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "path",
+            "at": [
+              -1,
+              3
+            ]
+          },
+          {
+            "kind": "character",
+            "at": [
+              -2,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "say": "只把那盏灯留在屋里。",
+      "durationHint": 3.2,
+      "camera": {
+        "move": "dolly-out",
+        "orbitDeg": 12
+      },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          {
+            "kind": "ground"
+          },
+          {
+            "kind": "house",
+            "at": [
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

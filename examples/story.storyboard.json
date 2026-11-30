@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "title": "只留这一盏",
+  "style": "lego",
+  "theme": "ink",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 3,
+  "shots": [
+    {
+      "say": "天黑了，小屋还亮着灯。",
+      "durationHint": 3.2,
+      "camera": { "move": "orbit", "orbitDeg": 12 },
+      "scene": {
+        "animation": "build",
+        "props": [
+          { "kind": "ground", "size": 1 },
+          { "kind": "house", "at": [0, 0] },
+          { "kind": "tree", "at": [6, 1] },
+          { "kind": "character", "at": [-2, 4] }
+        ]
+      }
+    },
+    {
+      "say": "他在树下停住了。",
+      "durationHint": 2.6,
+      "camera": { "move": "dolly-in", "dolly": 0.9 },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          { "kind": "ground", "size": 0.9 },
+          { "kind": "tree", "at": [1, 0] },
+          { "kind": "character", "at": [-1, 2] },
+          { "kind": "house", "at": [-4, -2] }
+        ]
+      }
+    },
+    {
+      "say": "今晚只留这一盏。",
+      "durationHint": 2.8,
+      "camera": { "move": "dolly-out", "dolly": 1.1 },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          { "kind": "ground", "size": 1 },
+          { "kind": "house", "at": [0, 0] },
+          { "kind": "tree", "at": [6, -1] }
+        ]
+      }
+    }
+  ]
+}

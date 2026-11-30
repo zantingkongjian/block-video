@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+cache/
+.spike/
+test-out/
+*.log
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
+ldraw/

@@ -215,14 +215,46 @@ function dressWorld(cells: Cell[], direct: Block[], C: ReturnType<typeof themeBy
       }
     }
   }
-  placeKit(direct, "shed", 24, -18, C);
-  placeKit(direct, "shed", -26, -14, C);
-  placeKit(direct, "sapling", 10, -20, C);
-  placeKit(direct, "sapling", -14, -22, C);
-  placeKit(direct, "hedge", 18, 16, C);
-  placeKit(direct, "lamp-post", -8, -16, C);
-  placeKit(direct, "low-wall", 6, 18, C);
-  placeKit(direct, "bollard", 16, -8, C);
+  if (edgeX >= 10) packNeighborhood(direct, C);
+  else {
+    placeKit(direct, "shed", 24, -18, C);
+    placeKit(direct, "shed", -26, -14, C);
+    placeKit(direct, "sapling", 10, -20, C);
+    placeKit(direct, "sapling", -14, -22, C);
+    placeKit(direct, "hedge", 18, 16, C);
+    placeKit(direct, "lamp-post", -8, -16, C);
+    placeKit(direct, "low-wall", 6, 18, C);
+    placeKit(direct, "bollard", 16, -8, C);
+  }
+}
+
+/** Denser ring for the large outdoor plate. Kept off the walker, the car, and the bench. */
+function packNeighborhood(direct: Block[], C: ReturnType<typeof themeByName>["colors"]): void {
+  for (const [x, z] of [[-18, -16], [16, -13], [0, -26], [-22, -6], [22, -4]] as Array<[number, number]>) {
+    placeKit(direct, "cabin", x, z, C);
+  }
+  for (const [x, z] of [[-10, -24], [12, -22], [8, -11], [-16, -8], [20, 6]] as Array<[number, number]>) {
+    placeKit(direct, "pine", x, z, C);
+  }
+  for (const [x, z] of [[6, -10], [-8, -12], [14, 8], [-12, 12], [4, 16]] as Array<[number, number]>) {
+    placeKit(direct, "bush", x, z, C);
+  }
+  for (const [x, z] of [[-16, -6], [10, -6], [-8, 14], [12, 16]] as Array<[number, number]>) {
+    placeKit(direct, "hedge", x, z, C);
+  }
+  for (const [x, z] of [[-14, 13], [8, 15]] as Array<[number, number]>) {
+    placeKit(direct, "fence", x, z, C);
+  }
+  for (const [x, z] of [[-12, -5], [14, -3], [-2, -18], [18, 8]] as Array<[number, number]>) {
+    placeKit(direct, "lamp-post", x, z, C);
+  }
+  placeKit(direct, "passerby", 9, -15, C);
+  placeKit(direct, "passerby-bag", -14, -11, C);
+  for (const [x, z] of [[-20, -1], [18, -1], [0, -30]] as Array<[number, number]>) {
+    placeKit(direct, "curb", x, z, C);
+  }
+  placeKit(direct, "signpost", -20, 4, C);
+  placeKit(direct, "crate", 18, 2, C);
 }
 
 function placeKit(
@@ -241,8 +273,8 @@ function placeKit(
       x: x + piece.dx,
       y: piece.dy,
       z: z + piece.dz,
-      w: size.w,
-      d: size.d,
+      w: piece.turn ? size.d : size.w,
+      d: piece.turn ? size.w : size.d,
       h: size.h,
       color: inkOf(piece, C),
       shape: size.shape,

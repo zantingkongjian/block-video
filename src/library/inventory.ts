@@ -28,7 +28,9 @@ export interface KitPiece {
   dx: number;
   dy: number;
   dz: number;
-  ink: "wall" | "roof" | "leaf" | "trunk" | "path" | "stone" | "pad" | "glass";
+  /** Swap width and depth so a long brick can run across the view. */
+  turn?: boolean;
+  ink: "wall" | "roof" | "leaf" | "trunk" | "path" | "stone" | "pad" | "glass" | "door" | "shirt" | "pants" | "skin" | "hair" | "accent";
 }
 
 const FOOTPRINTS: Array<[number, number, string]> = [
@@ -108,6 +110,45 @@ const KIT_RECIPES: Record<string, KitPiece[]> = {
     { part: "brick-1x1", dx: 0, dy: 0.6, dz: 0, ink: "trunk" },
     { part: "tile-1x2", dx: 0, dy: 1.5, dz: 0, ink: "wall" },
   ],
+  cabin: [
+    { part: "brick-4x4", dx: 0, dy: 0.6, dz: 0, ink: "wall" },
+    { part: "brick-2x4", dx: 0, dy: 1.8, dz: 0, ink: "wall" },
+    { part: "brick-2x4", dx: 0, dy: 3, dz: 0, ink: "wall" },
+    { part: "tile-4x4", dx: 0, dy: 3.9, dz: 0, ink: "roof" },
+    { part: "tile-1x2", dx: 0, dy: 1.5, dz: 2.1, ink: "door" },
+    { part: "tile-1x2", dx: 1.2, dy: 2.7, dz: 2.1, ink: "glass" },
+  ],
+  pine: [
+    { part: "brick-1x1", dx: 0, dy: 0.6, dz: 0, ink: "trunk" },
+    { part: "brick-1x1", dx: 0, dy: 1.8, dz: 0, ink: "trunk" },
+    { part: "brick-2x2", dx: 0, dy: 2.8, dz: 0, ink: "leaf" },
+    { part: "cone-2x2", dx: 0, dy: 4.2, dz: 0, ink: "leaf" },
+  ],
+  bush: [
+    { part: "round-2x2", dx: 0, dy: 0.6, dz: 0, ink: "leaf" },
+    { part: "plate-2x2", dx: 0, dy: 1.3, dz: 0, ink: "leaf" },
+  ],
+  fence: [
+    { part: "round-1x1", dx: -3.2, dy: 0.6, dz: 0, ink: "stone" },
+    { part: "round-1x1", dx: 3.2, dy: 0.6, dz: 0, ink: "stone" },
+    { part: "brick-1x8", dx: 0, dy: 0.9, dz: 0, turn: true, ink: "stone" },
+  ],
+  curb: [
+    { part: "plate-2x8", dx: 0, dy: 0.45, dz: 0, turn: true, ink: "path" },
+  ],
+  passerby: [
+    { part: "brick-1x2", dx: 0, dy: 0.5, dz: 0, ink: "pants" },
+    { part: "brick-1x1", dx: 0, dy: 1.5, dz: 0, ink: "shirt" },
+    { part: "round-1x1", dx: 0, dy: 2.4, dz: 0, ink: "skin" },
+    { part: "plate-1x1", dx: 0, dy: 3.05, dz: 0, ink: "hair" },
+    { part: "cone-1x1", dx: 0, dy: 3.6, dz: 0, ink: "accent" },
+  ],
+  "passerby-bag": [
+    { part: "brick-1x2", dx: 0, dy: 0.5, dz: 0, ink: "pants" },
+    { part: "brick-1x1", dx: 0, dy: 1.5, dz: 0, ink: "shirt" },
+    { part: "round-1x1", dx: 0, dy: 2.4, dz: 0, ink: "skin" },
+    { part: "brick-1x1", dx: 0.7, dy: 1.3, dz: 0, ink: "path" },
+  ],
 };
 
 function kits(): Row[] {
@@ -120,6 +161,13 @@ function kits(): Row[] {
     ["crate", "木箱", "一块 2x2 砖。"],
     ["lamp-post", "路灯", "两块砖加一个锥。锥是灯，不单独做一套模型。"],
     ["signpost", "路牌", "一根砖加一块光面板。"],
+    ["cabin", "小屋块", "四块墙砖、一块屋顶、一扇门和一扇窗。比两块砖加一块瓦更像房子。"],
+    ["pine", "松树", "两节树干、一层树冠和一个锥。比小树更高。"],
+    ["bush", "灌木", "一颗圆砖加一块板。"],
+    ["fence", "栏杆", "两根柱加一条横砖。"],
+    ["curb", "路沿", "一条路板，用来把小路接到远处。"],
+    ["passerby", "路人", "五块零件的站立人：腿、衣服、头、头发、帽子。不走路，也不是换色。"],
+    ["passerby-bag", "拎包的人", "和路人不同的是肩上一块包，没有帽子。"],
   ];
   return rows.map(([id, label, summary]) => ({
     id,

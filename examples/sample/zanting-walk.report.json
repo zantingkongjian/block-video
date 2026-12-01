@@ -97,7 +97,7 @@
   "no_bed": false,
   "seed": 7,
   "font": "Noto Sans SC",
-  "wall_s": 229.09,
+  "wall_s": 249.57,
   "ffprobe": {
     "programs": [],
     "streams": [
@@ -120,8 +120,8 @@
     ],
     "format": {
       "duration": "19.533333",
-      "size": "13786786",
-      "bit_rate": "5646465"
+      "size": "14913043",
+      "bit_rate": "6107731"
     }
   }
 }

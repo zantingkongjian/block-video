@@ -303,6 +303,7 @@ async function main(): Promise<void> {
     "-r", String(fmt.fps),
     "-c:v", "libx264",
     "-profile:v", "high",
+    "-preset", "slow",
     "-pix_fmt", "yuv420p",
     "-crf", String(flags.crf ?? 20),
     "-colorspace", "bt709",
@@ -318,8 +319,8 @@ async function main(): Promise<void> {
   if (flags.split) await splitShots(path.resolve(output), timings.shots, flags.crf ?? 20);
   const probe = await ffprobe(path.resolve(output));
   const report = {
-    output: path.resolve(output),
-    command: `node dist/cli.js render ${input} -o ${output}`,
+    output: displayPath(output),
+    command: reportCommand(input, output, flags),
     style, theme, quality,
     width: fmt.width, height: fmt.height, fps: fmt.fps,
     duration_s: Number(duration.toFixed(3)),
@@ -403,6 +404,22 @@ async function concatVoices(files: string[], shots: ShotTiming[], total: number,
   const mixIn = shots.map((_, i) => `[v${i}]`).join("");
   const filter = `${parts.join(";")};${mixIn}amix=inputs=${shots.length}:normalize=0:duration=longest,apad=pad_dur=${Math.max(0, total).toFixed(3)}[o]`;
   await ffmpeg([...args, "-filter_complex", filter, "-map", "[o]", "-t", (total + 0.05).toFixed(3), "-ar", "48000", "-ac", "2", out]);
+}
+
+function displayPath(p: string): string {
+  const abs = path.resolve(p);
+  const rel = path.relative(process.cwd(), abs);
+  return rel.startsWith("..") || path.isAbsolute(rel) ? abs : rel;
+}
+
+function reportCommand(input: string, output: string, flags: Flags): string {
+  const parts = ["node dist/cli.js render", input, "-o", output];
+  if (flags.quality && flags.quality !== "standard") parts.push("--quality", flags.quality);
+  if (flags.crf !== undefined) parts.push("--crf", String(flags.crf));
+  if (flags.noTts) parts.push("--no-tts");
+  if (flags.noBed) parts.push("--no-bed");
+  if (flags.frames) parts.push("--frames", String(flags.frames));
+  return parts.join(" ");
 }
 
 function shotAt(shots: ShotTiming[], t: number): ShotTiming {

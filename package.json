@@ -1,6 +1,6 @@
 {
   "name": "block-video",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Turn a short script into a Lego-brick or voxel short video. Storyboard in, MP4 out. No LLM required.",
   "type": "module",
   "license": "MIT",

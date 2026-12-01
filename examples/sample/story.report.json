@@ -1,17 +1,17 @@
 {
   "output": "examples/sample/story.mp4",
-  "command": "node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 22",
+  "command": "node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 18",
   "style": "lego",
   "theme": "ink",
   "quality": "standard",
   "width": 1080,
   "height": 1920,
   "fps": 30,
-  "duration_s": 8.2,
-  "shots": 3,
-  "captions": 4,
-  "frames": 246,
-  "wall_s": 78.67,
+  "duration_s": 9.667,
+  "shots": 1,
+  "captions": 5,
+  "frames": 290,
+  "wall_s": 130.44,
   "ffprobe": {
     "programs": [],
     "streams": [
@@ -31,9 +31,9 @@
       }
     ],
     "format": {
-      "duration": "8.200000",
-      "size": "3176652",
-      "bit_rate": "3099172"
+      "duration": "9.667000",
+      "size": "4243959",
+      "bit_rate": "3512120"
     }
   }
 }

@@ -4,8 +4,8 @@ import { expandScene } from "../src/scene/expand.js";
 import { ldrawToBlocks, parseLDrawLines } from "../src/scene/ldraw.js";
 import { cameraPose, framingFromBlocks } from "../src/scene/camera.js";
 import { placement } from "../src/scene/anim.js";
-import { groupCues } from "../src/audio/subtitles.js";
-import type { Block } from "../src/types.js";
+import { groupCues, renderAss, subtitleInsets } from "../src/audio/subtitles.js";
+import type { Beats, Block } from "../src/types.js";
 
 test("lego house expands to studded bricks inside a sane bound", () => {
   const a = expandScene({
@@ -66,6 +66,90 @@ test("camera and build animation are pure functions of time", () => {
   assert.equal(held.visible, true);
 });
 
+test("story play builds in courses, walks clear of the walls, and keeps the tree off the roof", () => {
+  const beats: Beats = {
+    build: [0.07, 0.37],
+    walk: [0.46, 0.66],
+    lightsOn: [0.34, 0.435],
+    lightsOut: [0.74, 0.88],
+  };
+  const scene = expandScene({
+    animation: "play",
+    beats,
+    props: [
+      { kind: "ground" },
+      { kind: "house", at: [0, 0] },
+      { kind: "tree", at: [8, -1] },
+      { kind: "character", at: [-2.3, 5.15], to: [-0.5, 4.85] },
+    ],
+  }, "lego", "ink", 3);
+  const house = scene.blocks.filter((block) => block.tag === "house");
+  const tree = scene.blocks.filter((block) => block.tag === "tree");
+  const figure = scene.blocks.filter((block) => block.tag === "character");
+  assert.ok(house.length > 20 && house.length < 400);
+  assert.ok(house.every((block) => block.w <= 4 && block.d <= 2));
+  assert.ok(house.some((block) => !block.transparent && block.w >= 2 && block.h > 0.8));
+  assert.equal(house.filter((block) => block.lamp === "fade").length, 1);
+  assert.ok(new Set(house.map((block) => block.delay?.toFixed(3))).size > 4);
+  for (const a of house) for (const b of tree) assert.equal(overlaps(a, b), false);
+  const dur = 9.7;
+  const roof = house.find((block) => block.y > 6) as Block;
+  assert.equal(placement(roof, house.length, 0.2, dur, "play", { x: 0, z: 0 }, beats).visible, false);
+  assert.equal(placement(roof, house.length, dur, dur, "play", { x: 0, z: 0 }, beats).visible, true);
+  const midBuild = house.map((block) => placement(block, house.length, dur * 0.2, dur, "play", { x: 0, z: 0 }, beats).visible);
+  assert.ok(midBuild.some(Boolean) && midBuild.some((visible) => !visible));
+  const torso = figure.find((block) => block.rig === "body" && block.h > 0.8) as Block;
+  const leg = figure.find((block) => block.rig === "leg") as Block;
+  const standing = placement(torso, 1, 0.3, dur, "play", { x: 0, z: 0 }, beats);
+  const arrived = placement(torso, 1, dur * 0.8, dur, "play", { x: 0, z: 0 }, beats);
+  assert.equal(standing.visible, true);
+  assert.ok(Math.hypot(arrived.x - standing.x, arrived.z - standing.z) > 0.8);
+  assert.ok(Math.abs(arrived.x - (torso.goalX ?? 0)) < 0.08);
+  assert.ok(Math.abs(arrived.z - (torso.goalZ ?? 0)) < 0.08);
+  let peak = 0;
+  const walls = house.filter((block) => block.y > 0.8);
+  for (let i = 0; i <= 16; i++) {
+    const t = (dur * 0.46) + ((dur * 0.2) * i) / 16;
+    peak = Math.max(peak, Math.abs(placement(leg, 1, t, dur, "play", { x: 0, z: 0 }, beats).rx));
+    for (const part of figure) {
+      const pose = placement(part, 1, t, dur, "play", { x: 0, z: 0 }, beats);
+      const moved = { ...part, x: pose.x, y: pose.y, z: pose.z };
+      for (const wall of walls) assert.equal(overlaps(moved, wall), false);
+    }
+  }
+  assert.ok(peak > 0.2, `walk swing ${peak}`);
+  const crowded = expandScene({
+    props: [{ kind: "house", at: [0, 0] }, { kind: "tree", at: [6, 1] }, { kind: "character", at: [-2, 4] }],
+  }, "lego", "ink", 1);
+  const walls2 = crowded.blocks.filter((block) => block.tag === "house");
+  const leaves = crowded.blocks.filter((block) => block.tag === "tree");
+  for (const a of walls2) for (const b of leaves) assert.equal(overlaps(a, b), false);
+  const body = crowded.blocks.find((block) => block.tag === "character" && block.rig === "body" && block.h > 0.8) as Block;
+  assert.ok((body.rootZ ?? 0) >= 4.5);
+});
+
+test("reveal camera moves smoothly inward", () => {
+  const scene = expandScene({ props: [{ kind: "house" }, { kind: "tree", at: [8, -1] }] }, "lego", "ink", 1);
+  const framing = framingFromBlocks(scene.blocks, 1080 / 1920);
+  let prev = cameraPose(framing, "reveal", 0, 10);
+  const startD = Math.hypot(prev.px - prev.tx, prev.py - prev.ty, prev.pz - prev.tz);
+  for (let i = 1; i <= 10; i++) {
+    const pose = cameraPose(framing, "reveal", i, 10);
+    const step = Math.hypot(pose.px - prev.px, pose.py - prev.py, pose.pz - prev.pz);
+    assert.ok(step < 4, `camera step ${step}`);
+    prev = pose;
+  }
+  const endD = Math.hypot(prev.px - prev.tx, prev.py - prev.ty, prev.pz - prev.tz);
+  assert.ok(endD < startD);
+});
+
+test("portrait subtitles sit above the short-video bottom chrome", () => {
+  const insets = subtitleInsets(1080, 1920);
+  assert.ok(insets.marginV >= 400, `marginV ${insets.marginV}`);
+  const ass = renderAss([{ start: 0, end: 1, text: "他走到门口停下。" }], 1080, 1920, "Noto Sans SC");
+  assert.ok(ass.includes(`,${insets.marginV},1`));
+});
+
 test("subtitles stay within 14 characters", () => {
   const cues = groupCues([
     { w: "天黑了，", s: 0.1, e: 0.8 },
@@ -76,6 +160,13 @@ test("subtitles stay within 14 characters", () => {
   for (const cue of cues) assert.ok([...cue.text].length <= 14, cue.text);
   assert.ok(cues[0].end <= cues[1].start + 0.001);
 });
+
+function overlaps(a: Block, b: Block): boolean {
+  const gap = 0.08;
+  return Math.abs(a.x - b.x) * 2 < a.w + b.w - gap
+    && Math.abs(a.y - b.y) * 2 < a.h + b.h - gap
+    && Math.abs(a.z - b.z) * 2 < a.d + b.d - gap;
+}
 
 function sig(block: Block): string {
   return [block.x, block.y, block.z, block.w, block.h, block.d, block.color, block.order].join(",");

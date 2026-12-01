@@ -1,7 +1,7 @@
 export type Style = "lego" | "voxel";
 export type ThemeName = "ink" | "paper" | "dusk" | "studio";
-export type CameraMove = "dolly-in" | "dolly-out" | "orbit" | "crane" | "static";
-export type Animation = "build" | "hold" | "collapse" | "explode";
+export type CameraMove = "dolly-in" | "dolly-out" | "orbit" | "crane" | "static" | "reveal";
+export type Animation = "build" | "hold" | "collapse" | "explode" | "play";
 export type PropKind =
   | "ground"
   | "house"
@@ -24,6 +24,8 @@ export interface Prop {
   color?: string;
   roof?: string;
   facing?: number;
+  /** Walk target for a character, [x, z] or [x, y, z]. Ignored by build. */
+  to?: number[];
 }
 
 export interface CameraSpec {
@@ -32,11 +34,21 @@ export interface CameraSpec {
   dolly?: number;
 }
 
+/** Fractions of the shot, each pair [start, end] in 0..1. */
+export interface Beats {
+  build?: number[];
+  walk?: number[];
+  lightsOn?: number[];
+  lightsOut?: number[];
+}
+
 export interface SceneSpec {
   animation?: Animation;
   seed?: number;
   props?: Prop[];
   ldraw?: string;
+  /** Timing for animation "play". Omitted pairs use restrained defaults. */
+  beats?: Beats;
 }
 
 export interface Shot {
@@ -75,6 +87,21 @@ export interface Block {
   transparent?: boolean;
   tag?: string;
   order: number;
+  /** 0..1 start within a build, assigned from courses so pieces stagger. */
+  delay?: number;
+  /** One window uses "fade" so a play shot can turn a single light off. */
+  lamp?: "keep" | "fade";
+  rig?: "body" | "leg" | "arm";
+  /** 0 or 1, opposite sides of a walk cycle. */
+  phase?: number;
+  /** Local Y of the swing pivot, relative to the block centre. */
+  joint?: number;
+  rootX?: number;
+  rootZ?: number;
+  localX?: number;
+  localZ?: number;
+  goalX?: number;
+  goalZ?: number;
 }
 
 export interface TextMark {

@@ -6,7 +6,7 @@ import { LDrawLoader } from "three/examples/jsm/loaders/LDrawLoader.js";
 import { expandScene, orderBlocks } from "../scene/expand.js";
 import { themeByName } from "../scene/palette.js";
 import { cameraPose, framingFromBlocks, type Framing } from "../scene/camera.js";
-import { placement } from "../scene/anim.js";
+import { placement, resolveBeats, type ResolvedBeats } from "../scene/anim.js";
 import type { Animation, Block, CameraMove, Palette, Quality, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 
 export interface RenderPayload {
@@ -46,8 +46,19 @@ class Engine {
   private orbitDeg = 11;
   private dolly?: number;
   private center = { x: 0, z: 0 };
-  private emissive: THREE.Material[] = [];
+  private keepMats: Array<{ mat: THREE.MeshPhongMaterial; color: THREE.Color }> = [];
+  private fadeMats: Array<{ mat: THREE.MeshPhongMaterial; color: THREE.Color }> = [];
+  private nightGlass = new THREE.Color("#2a3340");
   private lamp: THREE.PointLight | null = null;
+  private beats: ResolvedBeats = resolveBeats();
+  private focus: { x: number; y: number; z: number } | null = null;
+  private quality: Quality = "standard";
+  private spin = new THREE.Matrix4();
+  private yawM = new THREE.Matrix4();
+  private pitchM = new THREE.Matrix4();
+  private translateM = new THREE.Matrix4();
+  private pivotM = new THREE.Matrix4();
+  private scaleM = new THREE.Matrix4();
   private ldraw: THREE.Object3D | null = null;
   private dummy = new THREE.Object3D();
   private parent = new THREE.Matrix4();
@@ -60,13 +71,18 @@ class Engine {
     this.move = payload.camera.move ?? "orbit";
     this.orbitDeg = payload.camera.orbitDeg ?? 11;
     this.dolly = payload.camera.dolly;
+    this.beats = resolveBeats(payload.scene.beats);
+    this.quality = payload.quality;
+    this.keepMats = [];
+    this.fadeMats = [];
+    this.focus = null;
     this.canvas = document.getElementById("c") as HTMLCanvasElement;
     this.canvas.width = payload.width;
     this.canvas.height = payload.height;
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: false,
+        antialias: payload.quality !== "draft",
         preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       });
@@ -84,7 +100,6 @@ class Engine {
     this.scene = new THREE.Scene();
     this.items = [];
     this.studMesh = null;
-    this.emissive = [];
     this.lamp = null;
     this.ldraw = null;
     this.scene.background = new THREE.Color(this.palette.fog);
@@ -96,25 +111,28 @@ class Engine {
     );
     this.scene.add(sky);
 
-    this.scene.add(new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.74));
+    this.scene.add(new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.62));
     const sun = new THREE.DirectionalLight(this.palette.sun, this.palette.sunIntensity);
     sun.position.set(16, 24, 12);
     sun.castShadow = shadows;
-    const map = payload.quality === "high" ? 1024 : 512;
+    const map = payload.quality === "draft" ? 256 : 1024;
     sun.shadow.mapSize.set(map, map);
     sun.shadow.camera.near = 0.5;
     sun.shadow.camera.far = 80;
-    const ext = 18;
+    const ext = 16;
     sun.shadow.camera.left = -ext;
     sun.shadow.camera.right = ext;
     sun.shadow.camera.top = ext;
     sun.shadow.camera.bottom = -ext;
-    sun.shadow.bias = -0.00045;
-    sun.shadow.normalBias = 0.045;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.018;
     this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(this.palette.fill, 0.32);
-    fill.position.set(-12, 7, -8);
+    const fill = new THREE.DirectionalLight(this.palette.fill, 0.4);
+    fill.position.set(-8, 10, 18);
     this.scene.add(fill);
+    const rim = new THREE.DirectionalLight("#c5d4e6", 0.2);
+    rim.position.set(-12, 14, -16);
+    this.scene.add(rim);
 
     if (payload.quality === "high") {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -148,7 +166,9 @@ class Engine {
     orderBlocks(blocks);
     this.center = centroid(blocks);
     this.framing = framingFromBlocks(blocks, payload.width / payload.height);
-    this.scene.fog = new THREE.Fog(this.palette.fog, this.framing.distance * 0.7, this.framing.distance * 2.35);
+    const walker = blocks.find((block) => block.tag === "character" && block.goalX !== undefined);
+    this.focus = walker ? { x: walker.goalX as number, y: 1.55, z: walker.goalZ as number } : null;
+    this.scene.fog = new THREE.Fog(this.palette.fog, this.framing.distance * 1.25, this.framing.distance * 3);
     this.buildInstances(blocks, payload.quality, shadows);
     this.placeLamp(blocks);
     this.ready = true;
@@ -157,36 +177,59 @@ class Engine {
 
   frame(t: number, duration: number): { jpeg: string; checksum: number; variance: number } {
     if (!this.ready) throw new Error("renderer 尚未 init");
-    const pose = cameraPose(this.framing, this.move, t, duration, { orbitDeg: this.orbitDeg, dolly: this.dolly });
+    const pose = cameraPose(this.framing, this.move, t, duration, {
+      orbitDeg: this.orbitDeg,
+      dolly: this.dolly,
+      focus: this.focus ?? undefined,
+    });
     this.camera.fov = pose.fov;
     this.camera.position.set(pose.px, pose.py, pose.pz);
     this.camera.lookAt(pose.tx, pose.ty, pose.tz);
     this.camera.updateProjectionMatrix();
     this.poseBlocks(t, duration);
     this.poseLDraw(t, duration);
-    const lit = this.animation === "build" ? smooth(t, duration * 0.55, duration * 0.85) : 1;
-    for (const mat of this.emissive) {
-      const phong = mat as THREE.MeshPhongMaterial;
-      phong.emissiveIntensity = 0.15 + lit * 0.85;
+    const lights = this.lightLevels(t, duration);
+    for (const entry of this.keepMats) {
+      entry.mat.emissiveIntensity = lights.keep;
+      entry.mat.color.copy(this.nightGlass).lerp(entry.color, lights.on);
     }
-    if (this.lamp) this.lamp.intensity = lit * 2.4;
+    for (const entry of this.fadeMats) {
+      const glow = lights.on * (1 - lights.off);
+      entry.mat.emissiveIntensity = lights.keep * (1 - lights.off);
+      entry.mat.color.copy(this.nightGlass).lerp(entry.color, glow);
+      entry.mat.opacity = 0.82 - (1 - glow) * 0.22;
+    }
+    if (this.lamp) this.lamp.intensity = lights.lamp * 2.15;
     this.renderer.render(this.scene, this.camera);
     const stats = sample(this.renderer, this.canvas);
-    const jpeg = this.canvas.toDataURL("image/jpeg", 0.9);
+    const jpegQ = this.quality === "high" ? 0.95 : this.quality === "draft" ? 0.84 : 0.93;
+    const jpeg = this.canvas.toDataURL("image/jpeg", jpegQ);
     return { jpeg, checksum: stats.checksum, variance: stats.variance };
   }
 
   private poseBlocks(t: number, duration: number): void {
     const count = this.items.length || 1;
     for (const item of this.items) {
-      const p = placement(item.block, count, t, duration, this.animation, this.center);
+      const p = placement(item.block, count, t, duration, this.animation, this.center, this.beats);
       let y = p.y;
-      if (p.visible && item.block.tag === "character") y += Math.sin(t * 2.1) * 0.03;
       if (item.block.tag === "water") y += Math.sin(t * 1.25 + item.block.x) * 0.02;
-      this.dummy.position.set(p.x, y, p.z);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(p.visible ? 1 : 0.0001);
-      this.dummy.updateMatrix();
+      const scale = p.visible ? 1 : 0.0001;
+      const joint = p.joint || 0;
+      if (joint || p.rx || p.ry || p.rz) {
+        this.translateM.makeTranslation(p.x, y + joint, p.z);
+        this.yawM.makeRotationY(p.ry || 0);
+        this.pitchM.makeRotationX(p.rx || 0);
+        this.spin.multiplyMatrices(this.yawM, this.pitchM);
+        this.pivotM.makeTranslation(0, -joint, 0);
+        this.scaleM.makeScale(scale, scale, scale);
+        this.dummy.matrix.identity();
+        this.dummy.matrix.multiply(this.translateM).multiply(this.spin).multiply(this.pivotM).multiply(this.scaleM);
+      } else {
+        this.dummy.position.set(p.x, y, p.z);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.setScalar(scale);
+        this.dummy.updateMatrix();
+      }
       item.mesh.setMatrixAt(item.index, this.dummy.matrix);
       if (item.studCount && this.studMesh) {
         this.parent.copy(this.dummy.matrix);
@@ -203,6 +246,21 @@ class Engine {
     if (this.studMesh) this.studMesh.instanceMatrix.needsUpdate = true;
   }
 
+  private lightLevels(t: number, duration: number): { keep: number; lamp: number; off: number; on: number } {
+    if (this.animation !== "play") {
+      const on = this.animation === "build" ? smooth(t, duration * 0.55, duration * 0.85) : 1;
+      return { keep: 0.12 + on * 0.9, lamp: on, off: 0, on };
+    }
+    const on = smooth(t, this.beats.lightsOn0 * duration, this.beats.lightsOn1 * duration);
+    const off = smooth(t, this.beats.lightsOut0 * duration, this.beats.lightsOut1 * duration);
+    return {
+      keep: 0.06 + on * 1.08,
+      lamp: (0.15 + on * 0.85) * (1 - off * 0.3),
+      off,
+      on,
+    };
+  }
+
   private poseLDraw(t: number, duration: number): void {
     if (!this.ldraw) return;
     const steps = Number(this.ldraw.userData.numBuildingSteps) || 1;
@@ -217,7 +275,7 @@ class Engine {
   private buildInstances(blocks: Block[], quality: Quality, shadows: boolean): void {
     const groups = new Map<string, Block[]>();
     for (const block of blocks) {
-      const key = `${block.shape}|${block.voxel ?? ""}|${round(block.w)}|${round(block.h)}|${round(block.d)}|${block.emissive ?? ""}|${block.transparent ? "a" : ""}|${quality}`;
+      const key = `${block.shape}|${block.voxel ?? ""}|${round(block.w)}|${round(block.h)}|${round(block.d)}|${block.emissive ?? ""}|${block.lamp ?? ""}|${block.transparent ? "a" : ""}|${quality}`;
       const list = groups.get(key);
       if (list) list.push(block);
       else groups.set(key, [block]);
@@ -241,7 +299,11 @@ class Engine {
     let studCursor = 0;
     for (const plan of plans) {
       const sampleBlock = plan.blocks[0];
-      const mat = materialFor(sampleBlock, quality, plastic, this.emissive);
+      const mat = materialFor(sampleBlock, quality, plastic);
+      if (!sampleBlock.voxel && sampleBlock.emissive && isPhong(mat)) {
+        if (sampleBlock.lamp === "fade") this.fadeMats.push({ mat, color: mat.color.clone() });
+        else this.keepMats.push({ mat, color: mat.color.clone() });
+      }
       const mesh = new THREE.InstancedMesh(bodyGeometry(sampleBlock, quality), mat, plan.blocks.length);
       mesh.castShadow = shadows && !sampleBlock.transparent;
       mesh.receiveShadow = true;
@@ -304,21 +366,23 @@ function makePlastic(quality: Quality): THREE.Material {
   return new THREE.MeshPhongMaterial({ color: "#ffffff", shininess: 28, specular: new THREE.Color("#fff1d8") });
 }
 
-function materialFor(block: Block, quality: Quality, plastic: THREE.Material, emissiveOut: THREE.Material[]): THREE.Material {
+function isPhong(mat: THREE.Material): mat is THREE.MeshPhongMaterial {
+  return (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial === true;
+}
+
+function materialFor(block: Block, quality: Quality, plastic: THREE.Material): THREE.Material {
   if (block.voxel) return voxelMaterial(block.voxel, block);
   if (block.emissive || block.transparent) {
-    const mat = new THREE.MeshPhongMaterial({
+    return new THREE.MeshPhongMaterial({
       color: new THREE.Color(block.color),
       emissive: new THREE.Color(block.emissive || "#000000"),
       emissiveIntensity: 0.8,
       shininess: 50,
       specular: new THREE.Color("#fff6e4"),
       transparent: !!block.transparent,
-      opacity: block.transparent ? 0.78 : 1,
+      opacity: block.transparent ? 0.8 : 1,
       depthWrite: !block.transparent,
     });
-    emissiveOut.push(mat);
-    return mat;
   }
   void quality;
   return plastic;
@@ -392,10 +456,11 @@ function bodyGeometry(block: Block, quality: Quality): THREE.BufferGeometry {
   const key = `body|${quality}|${block.w.toFixed(2)}|${block.h.toFixed(2)}|${block.d.toFixed(2)}|${block.shape}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
-  const gap = quality === "draft" ? 0.98 : 0.96;
-  const bw = Math.max(0.05, block.w * gap);
-  const bh = Math.max(0.05, block.h * (quality === "draft" ? gap : 0.98));
-  const bd = Math.max(0.05, block.d * gap);
+  // A fixed inset keeps a hairline between bricks. A percentage gap splits large plates.
+  const inset = quality === "draft" ? 0.01 : 0.02;
+  const bw = Math.max(0.05, block.w - inset * 2);
+  const bh = Math.max(0.05, block.h * (quality === "draft" ? 0.99 : 0.988));
+  const bd = Math.max(0.05, block.d - inset * 2);
   const radius = Math.min(0.06, bw, bh, bd) * 0.18;
   const geo = quality === "draft"
     ? new THREE.BoxGeometry(bw, bh, bd)
@@ -431,6 +496,17 @@ function studLocals(block: Block): THREE.Matrix4[] {
   return locals;
 }
 
+function mixHex(a: string, b: string, t: number): string {
+  const pa = Number.parseInt(a.slice(1), 16);
+  const pb = Number.parseInt(b.slice(1), 16);
+  const ch = (shift: number) => {
+    const ca = (pa >> shift) & 255;
+    const cb = (pb >> shift) & 255;
+    return Math.round(ca + (cb - ca) * t);
+  };
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0")}`;
+}
+
 function skyTexture(top: string, bottom: string): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 4;
@@ -438,7 +514,8 @@ function skyTexture(top: string, bottom: string): THREE.CanvasTexture {
   const g = c.getContext("2d")!;
   const grd = g.createLinearGradient(0, 0, 0, 256);
   grd.addColorStop(0, top);
-  grd.addColorStop(0.55, bottom);
+  grd.addColorStop(0.46, bottom);
+  grd.addColorStop(0.74, mixHex(bottom, "#d7e4f4", 0.2));
   grd.addColorStop(1, bottom);
   g.fillStyle = grd;
   g.fillRect(0, 0, 4, 256);

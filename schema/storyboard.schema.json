@@ -47,7 +47,7 @@
       "additionalProperties": false,
       "properties": {
         "move": {
-          "enum": ["dolly-in", "dolly-out", "orbit", "crane", "static"],
+          "enum": ["dolly-in", "dolly-out", "orbit", "crane", "static", "reveal"],
           "default": "orbit"
         },
         "orbitDeg": {
@@ -69,7 +69,7 @@
       "additionalProperties": false,
       "properties": {
         "animation": {
-          "enum": ["build", "hold", "collapse", "explode"],
+          "enum": ["build", "hold", "collapse", "explode", "play"],
           "default": "hold"
         },
         "seed": { "type": "integer" },
@@ -82,8 +82,25 @@
           "type": "string",
           "maxLength": 20000,
           "description": "Raw LDraw text. Known parts (3001.dat, 3003.dat, plates, …) become procedural studded bricks without the parts library. With --ldraw pointing at an official library, three.js LDrawLoader is tried first."
+        },
+        "beats": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Fractions of the shot for animation play. Each pair is [start, end].",
+          "properties": {
+            "build": { "$ref": "#/$defs/beat" },
+            "walk": { "$ref": "#/$defs/beat" },
+            "lightsOn": { "$ref": "#/$defs/beat" },
+            "lightsOut": { "$ref": "#/$defs/beat" }
+          }
         }
       }
+    },
+    "beat": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "minItems": 2,
+      "maxItems": 2
     },
     "prop": {
       "type": "object",
@@ -105,7 +122,14 @@
         "text": { "type": "string", "minLength": 1, "maxLength": 8 },
         "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6})$" },
         "roof": { "type": "string", "pattern": "^#([0-9a-fA-F]{6})$" },
-        "facing": { "type": "number", "description": "Yaw in degrees. 0 faces +z (the camera)." }
+        "facing": { "type": "number", "description": "Yaw in degrees. 0 faces +z (the camera)." },
+        "to": {
+          "description": "Walk target for a character, [x, z] or [x, y, z]. Used by play and hold.",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 3
+        }
       }
     }
   }

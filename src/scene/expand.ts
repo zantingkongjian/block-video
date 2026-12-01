@@ -12,6 +12,7 @@ interface Cell {
   emissive?: string;
   transparent?: boolean;
   tag?: string;
+  lamp?: "keep" | "fade";
 }
 
 const BH = 1.2;
@@ -33,12 +34,15 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
   const direct: Block[] = [];
   const texts: TextMark[] = [];
   const rng = mulberry32((scene?.seed ?? seed) >>> 0);
+  const houses = props
+    .filter((prop) => prop.kind === "house")
+    .map((prop) => groundXZ(prop.at));
 
   for (const prop of props) {
-    const at = prop.at ?? [0, 0];
-    const x = at[0] ?? 0;
-    const z = at.length === 3 ? (at[2] ?? 0) : (at[1] ?? 0);
-    const y = at.length === 3 ? (at[1] ?? 0) : 0;
+    const at = groundXZ(prop.at);
+    let x = at.x;
+    let z = at.z;
+    const y = prop.at?.length === 3 ? (prop.at[1] ?? 0) : 0;
     const wall = prop.color || C.wall;
     const roof = prop.roof || C.roof;
     switch (prop.kind) {
@@ -53,14 +57,23 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
         if (style === "voxel") addTowerVoxel(cells, x, z, prop.height ?? 8, prop.color || C.stone, C);
         else addTowerLego(cells, x, z, prop.height ?? 7, prop.color || C.tower, roof, C);
         break;
-      case "tree":
+      case "tree": {
+        const placed = clearTree(x, z, houses);
+        x = placed.x;
+        z = placed.z;
         if (style === "voxel") addTreeVoxel(cells, x, z, C, rng);
-        else addTreeLego(cells, x, z, C, rng);
+        else addTreeLego(cells, x, z, C);
         break;
-      case "character":
+      }
+      case "character": {
+        const placed = clearCharacter(x, z, houses);
+        x = placed.x;
+        z = placed.z;
+        const goal = prop.to ? clearCharacter(groundXZ(prop.to).x, groundXZ(prop.to).z, houses) : undefined;
         if (style === "voxel") addCharacterVoxel(cells, x, z, C);
-        else addCharacterLego(direct, x, z, C);
+        else addCharacterLego(direct, x, z, goal, C);
         break;
+      }
       case "path":
         addPath(cells, style, x, z, C);
         break;
@@ -93,7 +106,54 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
   blocks = blocks.concat(direct);
   if (scene?.ldraw) blocks = blocks.concat(ldrawToBlocks(scene.ldraw));
   assignOrder(blocks);
+  assignDelays(blocks);
   return { blocks, texts };
+}
+
+function groundXZ(at?: number[]): { x: number; z: number } {
+  if (!at) return { x: 0, z: 0 };
+  return {
+    x: at[0] ?? 0,
+    z: at.length === 3 ? (at[2] ?? 0) : (at[1] ?? 0),
+  };
+}
+
+/** Push a tree off a house roof. Leaf radius is 1.5 studs; the roof reaches 5.5. */
+function clearTree(x: number, z: number, houses: Array<{ x: number; z: number }>): { x: number; z: number } {
+  let px = Math.round(x);
+  let pz = Math.round(z);
+  for (const house of houses) {
+    const hx = Math.round(house.x);
+    const hz = Math.round(house.z);
+    for (let guard = 0; guard < 8; guard++) {
+      const dx = px - hx;
+      const dz = pz - hz;
+      if (Math.abs(dx) >= 8 || Math.abs(dz) >= 7) break;
+      if (Math.abs(dx) >= Math.abs(dz)) px += dx >= 0 ? 1 : -1;
+      else pz += dz >= 0 ? 1 : -1;
+    }
+  }
+  return { x: px, z: pz };
+}
+
+/** Keep a minifig outside the wall volume so a walk cannot pass through brick. */
+function clearCharacter(x: number, z: number, houses: Array<{ x: number; z: number }>): { x: number; z: number } {
+  let px = x;
+  let pz = z;
+  for (const house of houses) {
+    const hx = Math.round(house.x);
+    const hz = Math.round(house.z);
+    const dx = px - hx;
+    const dz = pz - hz;
+    const limitX = 5.6;
+    const limitZ = 4.6;
+    if (Math.abs(dx) >= limitX || Math.abs(dz) >= limitZ) continue;
+    const penX = limitX - Math.abs(dx);
+    const penZ = limitZ - Math.abs(dz);
+    if (penZ <= penX) pz += (dz >= 0 ? 1 : -1) * (penZ + 0.02);
+    else px += (dx >= 0 ? 1 : -1) * (penX + 0.02);
+  }
+  return { x: px, z: pz };
 }
 
 function addGround(cells: Cell[], style: Style, ox: number, oz: number, size: number, C: ReturnType<typeof themeByName>["colors"]): void {
@@ -121,7 +181,8 @@ function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roof:
   const iz = Math.round(oz);
   for (let x = ix - 5; x <= ix + 5; x++) {
     for (let z = iz - 4; z <= iz + 4; z++) {
-      cells.push({ x, z, wy: plateY(0), unit: "plate", color: C.pad, tag: "house" });
+      // Foundation stays with the baseplate so the walls have something to land on.
+      cells.push({ x, z, wy: plateY(0), unit: "plate", color: C.pad, tag: "ground" });
     }
   }
   for (let layer = 0; layer < 5; layer++) {
@@ -129,16 +190,17 @@ function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roof:
     for (let x = ix - 4; x <= ix + 4; x++) {
       const door = layer < 3 && (x === ix - 1 || x === ix);
       const win = layer === 2 && (x === ix - 3 || x === ix + 3);
-      pushWall(cells, x, iz + 3, wy, door, win, wall, C.glass, "house");
+      const lamp = win ? (x === ix + 3 ? "fade" : "keep") : undefined;
+      pushWall(cells, x, iz + 3, wy, door, win, wall, C.glass, "house", lamp);
     }
     for (let x = ix - 4; x <= ix + 4; x++) {
       const win = layer === 2 && (x === ix - 2 || x === ix + 2);
-      pushWall(cells, x, iz - 3, wy, false, win, wall, C.glass, "house");
+      pushWall(cells, x, iz - 3, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
     }
     for (const x of [ix - 4, ix + 4]) {
       for (let z = iz - 2; z <= iz + 2; z++) {
         const win = layer === 2 && z === iz;
-        pushWall(cells, x, z, wy, false, win, wall, C.glass, "house");
+        pushWall(cells, x, z, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
       }
     }
   }
@@ -157,10 +219,21 @@ function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roof:
   });
 }
 
-function pushWall(cells: Cell[], x: number, z: number, wy: number, door: boolean, win: boolean, wall: string, glass: string, tag: string): void {
+function pushWall(
+  cells: Cell[],
+  x: number,
+  z: number,
+  wy: number,
+  door: boolean,
+  win: boolean,
+  wall: string,
+  glass: string,
+  tag: string,
+  lamp?: "keep" | "fade",
+): void {
   if (door) return;
   if (win) {
-    cells.push({ x, z, wy, unit: "brick", color: glass, emissive: glass, transparent: true, tag });
+    cells.push({ x, z, wy, unit: "brick", color: glass, emissive: glass, transparent: true, tag, lamp: lamp ?? "keep" });
     return;
   }
   cells.push({ x, z, wy, unit: "brick", color: wall, tag });
@@ -270,22 +343,22 @@ function addTowerVoxel(cells: Cell[], ox: number, oz: number, height: number, _c
   }
 }
 
-function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], rng: () => number): void {
+function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
   const ix = Math.round(ox);
   const iz = Math.round(oz);
   for (let layer = 0; layer < 4; layer++) {
     cells.push({ x: ix, z: iz, wy: brickY(layer), unit: "brick", color: C.trunk, tag: "tree" });
   }
+  // Symmetric canopy, one stud out from the trunk, so it cannot wander into a roof.
   const spots: Array<[number, number, number]> = [
-    [0, 0, 4], [0, 0, 5], [0, 0, 6],
+    [0, 0, 4],
     [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4],
+    [-1, -1, 4], [1, -1, 4], [-1, 1, 4], [1, 1, 4],
+    [0, 0, 5],
     [-1, 0, 5], [1, 0, 5], [0, -1, 5], [0, 1, 5],
-    [-1, 1, 4], [1, 1, 4], [-1, -1, 4], [1, -1, 4],
-    [-1, 1, 5], [1, -1, 5],
+    [0, 0, 6],
   ];
   for (const [dx, dz, layer] of spots) {
-    const corner = Math.abs(dx) === 1 && Math.abs(dz) === 1;
-    if (corner && rng() < 0.35) continue;
     cells.push({ x: ix + dx, z: iz + dz, wy: brickY(layer), unit: "brick", color: C.leaf, tag: "tree" });
   }
 }
@@ -309,25 +382,68 @@ function addTreeVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<typeo
   void C;
 }
 
-function addCharacterLego(direct: Block[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
-  const legH = 1.05;
-  const torsoH = 1.15;
-  const head = 0.92;
-  const push = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, shape: Block["shape"] = "studded") => {
-    direct.push({ x, y, z, w, h, d, color, shape, tag: "character", order: 0 });
+function addCharacterLego(
+  direct: Block[],
+  ox: number,
+  oz: number,
+  goal: { x: number; z: number } | undefined,
+  C: ReturnType<typeof themeByName>["colors"],
+): void {
+  const legH = 1.02;
+  const torsoH = 1.18;
+  const head = 0.84;
+  const armH = 0.9;
+  const handH = 0.26;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    rig: Block["rig"],
+    phase: number,
+    joint: number,
+    shape: Block["shape"] = "studded",
+  ) => {
+    direct.push({
+      x: ox + lx,
+      y,
+      z: oz + lz,
+      w, h, d,
+      color,
+      shape,
+      tag: "character",
+      order: 0,
+      rig,
+      phase,
+      joint,
+      rootX: ox,
+      rootZ: oz,
+      localX: lx,
+      localZ: lz,
+      goalX: goal?.x,
+      goalZ: goal?.z,
+    });
   };
-  push(ox - 0.32, legH / 2, oz, 0.7, legH, 0.85, C.pants);
-  push(ox + 0.32, legH / 2, oz, 0.7, legH, 0.85, C.pants);
+  push(-0.26, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 0, legH / 2);
+  push(0.26, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 1, legH / 2);
   const torsoY = legH + torsoH / 2;
-  push(ox, torsoY, oz, 1.45, torsoH, 0.9, C.shirt);
-  const armY = legH + torsoH * 0.55;
-  push(ox - 1.0, armY, oz, 0.42, 0.85, 0.42, C.shirt);
-  push(ox + 1.0, armY, oz, 0.42, 0.85, 0.42, C.skin);
-  const headY = legH + torsoH + head / 2;
-  push(ox, headY, oz, 1.0, head, 1.0, C.skin);
-  push(ox, headY + head / 2 + 0.12, oz, 1.12, 0.26, 1.12, C.hair);
-  push(ox - 0.22, headY + 0.06, oz + 0.5, 0.14, 0.14, 0.08, "#1c1c1c", "box");
-  push(ox + 0.22, headY + 0.06, oz + 0.5, 0.14, 0.14, 0.08, "#1c1c1c", "box");
+  push(0, torsoY, 0, 1.26, torsoH, 0.66, C.shirt, "body", 0, 0);
+  const armY = legH + torsoH - 0.08 - armH / 2;
+  const shoulderY = armY + armH / 2;
+  push(-0.84, armY, 0, 0.34, armH, 0.34, C.shirt, "arm", 0, armH / 2, "box");
+  push(0.84, armY, 0, 0.34, armH, 0.34, C.shirt, "arm", 1, armH / 2, "box");
+  const handY = armY - armH / 2 - handH / 2 + 0.04;
+  const handJoint = shoulderY - handY;
+  push(-0.84, handY, 0, 0.3, handH, 0.3, C.skin, "arm", 0, handJoint, "box");
+  push(0.84, handY, 0, 0.3, handH, 0.3, C.skin, "arm", 1, handJoint, "box");
+  const headY = legH + torsoH + head / 2 + 0.02;
+  push(0, headY, 0, 0.9, head, 0.9, C.skin, "body", 0, 0);
+  push(0, headY + head / 2 + 0.08, 0, 1.0, 0.22, 1.0, C.hair, "body", 0, 0);
+  push(-0.18, headY + 0.04, 0.46, 0.12, 0.12, 0.06, "#1c1c1c", "body", 0, 0, "box");
+  push(0.18, headY + 0.04, 0.46, 0.12, 0.12, 0.06, "#1c1c1c", "body", 0, 0, "box");
 }
 
 function addCharacterVoxel(cells: Cell[], ox: number, oz: number, _C: ReturnType<typeof themeByName>["colors"]): void {
@@ -466,7 +582,7 @@ function cellsToLego(cells: Cell[]): Block[] {
   const groups = new Map<string, Cell[]>();
   for (const c of unique.values()) {
     const key = [
-      c.wy.toFixed(3), c.unit, c.color, c.emissive ?? "", c.tag ?? "", c.transparent ? "t" : "",
+      c.wy.toFixed(3), c.unit, c.color, c.emissive ?? "", c.tag ?? "", c.transparent ? "t" : "", c.lamp ?? "",
     ].join("|");
     const list = groups.get(key);
     if (list) list.push(c);
@@ -487,10 +603,13 @@ function cellsToLego(cells: Cell[]): Block[] {
       for (let x = minX; x <= maxX; x++) {
         const id = `${x},${z}`;
         if (!set.has(id) || used.has(id)) continue;
+        const ground = sample.tag === "ground";
+        const plate = sample.unit === "plate";
+        const wMax = ground ? 48 : plate ? 4 : 2;
+        const dMax = ground ? 48 : plate ? 2 : 1;
         let w = 1;
-        while (w < 8 && set.has(`${x + w},${z}`) && !used.has(`${x + w},${z}`)) w++;
+        while (w < wMax && set.has(`${x + w},${z}`) && !used.has(`${x + w},${z}`)) w++;
         let d = 1;
-        const dMax = w === 1 ? 8 : 2;
         while (d < dMax) {
           let ok = true;
           for (let i = 0; i < w; i++) {
@@ -512,6 +631,7 @@ function cellsToLego(cells: Cell[]): Block[] {
           emissive: sample.emissive,
           transparent: sample.transparent,
           tag: sample.tag,
+          lamp: sample.lamp,
           order: 0,
         });
       }
@@ -528,6 +648,37 @@ function assignOrder(blocks: Block[]): void {
   const indexed = blocks.map((b, i) => ({ b, i }));
   indexed.sort((p, q) => p.b.y - q.b.y || p.b.z - q.b.z || p.b.x - q.b.x || p.i - q.i);
   indexed.forEach((p, order) => { p.b.order = order; });
+}
+
+/** Bottom-to-top courses, and within a course a left-to-right wave of small groups. */
+function assignDelays(blocks: Block[]): void {
+  const buildable = blocks.filter((b) => b.tag !== "ground" && b.tag !== "character" && b.tag !== "text");
+  const courses = new Map<number, Block[]>();
+  for (const block of buildable) {
+    const key = Math.round(block.y * 8);
+    const list = courses.get(key);
+    if (list) list.push(block);
+    else courses.set(key, [block]);
+  }
+  const keys = [...courses.keys()].sort((a, b) => a - b);
+  const events: Array<{ block: Block; slot: number }> = [];
+  let slot = 0;
+  for (const key of keys) {
+    const list = courses.get(key)!;
+    list.sort((a, b) => a.x - b.x || a.z - b.z || a.w - b.w);
+    for (let i = 0; i < list.length; i += 2) {
+      events.push({ block: list[i], slot });
+      if (list[i + 1]) events.push({ block: list[i + 1], slot });
+      slot += 1;
+    }
+    slot += 0.65;
+  }
+  const maxSlot = Math.max(1, ...events.map((event) => event.slot));
+  for (const event of events) event.block.delay = event.slot / maxSlot;
+  const figure = blocks.filter((b) => b.tag === "character");
+  const figureDelay = buildable.length ? 0.12 : 0;
+  for (const block of figure) block.delay = figureDelay;
+  for (const block of blocks) if (block.delay === undefined) block.delay = 0;
 }
 
 function mulberry32(seed: number): () => number {

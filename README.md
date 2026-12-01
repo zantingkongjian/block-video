@@ -2,11 +2,11 @@
 
 把一句短文案渲染成竖屏短视频：画面是程序生成的乐高积木或体素方块，配上语音、烧录字幕和一条很轻的底噪。不需要语言模型写图形代码。没有 API key 也能出片。
 
-![小屋搭好，字幕在底部安全区](examples/sample/frame-house.jpg)
+![他停在门口，一盏窗灯灭了，字幕留在底部安全区](examples/sample/frame-house.jpg)
 
-样本成片：[examples/sample/story.mp4](examples/sample/story.mp4)（1080×1920，30fps，H.264 + AAC，8.2 秒，约 3.1 MB）。在这台无 GPU 的 Linux 上，上面这条样本用下面的命令渲染了 79 秒。棚拍静帧在 `examples/sample/frame-product.jpg`。
+样本成片：[examples/sample/story.mp4](examples/sample/story.mp4)（1080×1920，30fps，H.264 + AAC，9.7 秒，约 4.0 MB，crf 18）。在这台无 GPU 的 Linux 上，上面这条样本用下面的命令渲染了 130 秒。棚拍静帧在 `examples/sample/frame-product.jpg`。
 
-![屋顶还在往下掉](examples/sample/frame-build.jpg)
+![屋顶按小组往下掉，树在房子旁边](examples/sample/frame-build.jpg)
 
 体素风格（另一条分镜的静帧，不是上面那条成片）：
 
@@ -23,7 +23,7 @@ npx playwright install chromium
 
 # 复现仓库里的样本。需要 Python 包 edge-tts；没有的话加上 --no-tts
 pip install edge-tts
-node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 22
+node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 18
 ```
 
 等价写法：`npm run render -- examples/story.storyboard.json -o out/story.mp4`
@@ -119,7 +119,7 @@ node dist/cli.js render script.txt -o out.mp4 --planner llm
 
 | 文件 | 内容 |
 | --- | --- |
-| `examples/story.storyboard.json` | 夜里的小屋，乐高，样本成片用的就是它 |
+| `examples/story.storyboard.json` | 夜里搭起小屋，人走到门口，灭了一盏窗。样本成片用的就是它 |
 | `examples/explainer.storyboard.json` | 一句解释，体素城市 / 路 / 数字 |
 | `examples/product.storyboard.json` | 棚拍产品镜头，乐高 |
 | `examples/ldraw.storyboard.json` | 手写的 LDraw 文本 |
@@ -130,8 +130,10 @@ node dist/cli.js render script.txt -o out.mp4 --planner llm
 
 - `say`：这镜的口播，不改写
 - `durationHint`：没有配音时的秒数
-- `camera.move`：`orbit`、`dolly-in`、`dolly-out`、`crane`、`static`。幅度故意很小
-- `scene.animation`：`build`（砖从上方落下）、`hold`、`collapse`、`explode`
+- `camera.move`：`orbit`、`dolly-in`、`dolly-out`、`crane`、`static`、`reveal`。幅度故意很小。`reveal` 是一次慢推，结尾停住
+- `scene.animation`：`build`（砖按层、按小组落下）、`hold`、`collapse`、`explode`、`play`
+- `play` 在同一场景里先搭房子，再让角色沿 `to` 走到门口，最后灭一盏窗。时间用 `scene.beats`，单位是这一镜的比例
+- 树如果会插进屋顶，角色如果会穿进墙，摆放时会被推开一点
 
 `scene.props[].kind`：
 
@@ -167,7 +169,7 @@ node dist/cli.js render examples/ldraw.storyboard.json -o out/ldraw.mp4 --ldraw 
 
 **这些在线语音能不能商用，授权并不清楚。** 需要自己能掌控权利时，用 `--no-tts`，或 `--audio` 传你自己的音轨。
 
-字幕是 ASS，ffmpeg `ass` 滤镜烧进去。优先下载 [Noto Sans SC](https://github.com/notofonts/noto-cjk)（SIL OFL 1.1）到 `cache/fonts/`；下不到就用系统里的中文字体。一行最多大约 14 个汉字，贴在底部安全区，不压住主体。
+字幕是 ASS，ffmpeg `ass` 滤镜烧进去。优先下载 [Noto Sans SC](https://github.com/notofonts/noto-cjk)（SIL OFL 1.1）到 `cache/fonts/`；下不到就用系统里的中文字体。一行最多大约 14 个汉字。竖屏底边留出画面高度的 22%（1080×1920 上大约 420 像素），避开抖音、Reels、Shorts 的底部控件，也不压住主体。
 
 底噪是几条很低的正弦波加切点上的一点气声，随口播闪避。不引入任何曲库。
 
@@ -185,10 +187,11 @@ node dist/cli.js render examples/product.storyboard.json -o out/cam.mp4 --shot 1
 
 ## 画面
 
-- 半球光 + 一盏方向光，PCF 软阴影，ACES 色调
-- 积木是带倒角的圆角盒子，顶上有凸点，高光偏暖，读起来像塑料
+- 半球光 + 方向光 + 一点轮廓光，1024 阴影贴图，PCF 软阴影，ACES 色调
+- 积木是带倒角的圆角盒子，顶上有凸点。砖和砖之间是固定的细缝，大底板不再被百分比缝隙劈开
+- 墙是 2 宽的砖，屋顶是小片板，按层从下往上、从左往右落下。角色的腿和手臂在走路时交替摆动
 - 体素贴图是代码画的 16×16，最近邻采样。没有 Mojang 的贴图、标志或角色
-- 相机只做慢推、小幅环绕或轻微升降
+- 相机只做慢推、小幅环绕或轻微升降。`standard` 和 `high` 开多重采样，`draft` 不开
 - 同一条片子锁在一个 theme 的调色板上
 
 软件 WebGL 上全屏 SSAO 太慢，也容易发黑，所以默认没开。软阴影来自阴影贴图。
@@ -204,8 +207,10 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 
 ## 已知限制
 
-- 1080×1920 在 CPU 上大约 3–5 帧/秒。8 秒成片大约一分多钟。`--quality draft` 或减小分辨率会快很多。
-- `high` 才开环境贴图，headless 下明显更慢。
+- 1080×1920 在 CPU 上大约 2–4 帧/秒。9.7 秒成片大约两分钟。`--quality draft` 或减小分辨率会快很多。
+- `high` 才开环境贴图，headless 下明显更慢。全屏 SSAO 仍然不开。
+- 走路是左右摆腿，身体沿一条平滑曲线移动，脚会有一点滑动。
+- `play` 的 `beats` 是这一镜时长的比例。样本是按默认语音 `zh-CN-YunxiNeural` 对过口播的；换声音以后，画面节拍还会按比例走，不一定再卡在同一个字上。
 - 规则分镜只认关键词，句子里没有「屋 / 树 / 人」时会放一个展台垫底。
 - 中文词边界有时是词、有时是字，字幕行会按 14 字再切。
 - 程序化 LDraw 只覆盖常见砖和板，而且原点约定不同于官方零件。完整库是可选路径。
@@ -223,13 +228,13 @@ npm install && npm run build && npx playwright install chromium
 node dist/cli.js render examples/story.storyboard.json -o out/story.mp4 --no-tts
 ```
 
-The checked-in sample is `examples/sample/story.mp4`, reproduced with:
+The checked-in sample is `examples/sample/story.mp4`, one continuous night scene: the house assembles in small brick groups, the figure walks to the door, and a single window goes dark. Reproduced with:
 
 ```bash
-node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 22
+node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 18
 ```
 
-On the CPU-only machine used to build this repo that command took 79 seconds for an 8.2 second, 1080×1920, 30 fps H.264/AAC file. Edge TTS commercial terms are unclear; use `--no-tts` or `--audio` when you need a license you control. See `NOTICE` for third-party licenses. This project is not affiliated with the LEGO Group or Mojang.
+On the CPU-only machine used to build this repo that command took 130 seconds for a 9.7 second, 1080×1920, 30 fps H.264/AAC file of about 4.0 MB. Portrait subtitles sit about 22% of the frame height above the bottom edge. Edge TTS commercial terms are unclear; use `--no-tts` or `--audio` when you need a license you control. See `NOTICE` for third-party licenses. This project is not affiliated with the LEGO Group or Mojang.
 
 ## 许可
 

@@ -1,5 +1,5 @@
 import type { Block, CameraMove } from "../types.js";
-import { smoothstep } from "./anim.js";
+import { clamp, smoothstep } from "./anim.js";
 
 export interface Bounds {
   minX: number;
@@ -85,7 +85,7 @@ export function cameraPose(
   move: CameraMove,
   t: number,
   duration: number,
-  opts?: { orbitDeg?: number; dolly?: number },
+  opts?: { orbitDeg?: number; dolly?: number; focus?: { x: number; y: number; z: number } },
 ): Pose {
   const u = smoothstep(t / Math.max(duration, 0.001));
   const orbit = ((opts?.orbitDeg ?? 11) * Math.PI) / 180;
@@ -109,19 +109,32 @@ export function cameraPose(
     elev1 = 0.32;
     yaw += lerp(-0.05, 0.08, u);
     distK = lerp(1.02, 0.97, u);
+  } else if (move === "reveal") {
+    // One slow push with a shallow yaw change. The end eases out so a quiet beat can sit still.
+    elev0 = 0.34;
+    elev1 = 0.24;
+    yaw += lerp(-0.11, 0.09, u);
+    distK = lerp(1.1, 0.94, u);
   } else {
     yaw += lerp(-0.025, 0.025, u);
     distK = lerp(1.02, 0.99, u);
   }
   const dist = base.distance * distK;
   const elev = lerp(elev0, elev1, u);
+  let tx = base.target.x;
+  let ty = base.target.y;
+  let tz = base.target.z;
+  if (move === "reveal" && opts?.focus) {
+    const f = smoothstep(clamp((u - 0.42) / 0.3, 0, 1)) * 0.26;
+    tx = lerp(tx, opts.focus.x, f);
+    ty = lerp(ty, opts.focus.y, f * 0.5);
+    tz = lerp(tz, opts.focus.z, f);
+  }
   return {
-    px: base.target.x + Math.sin(yaw) * dist,
-    py: base.target.y + dist * elev,
-    pz: base.target.z + Math.cos(yaw) * dist,
-    tx: base.target.x,
-    ty: base.target.y,
-    tz: base.target.z,
+    px: tx + Math.sin(yaw) * dist,
+    py: ty + dist * elev,
+    pz: tz + Math.cos(yaw) * dist,
+    tx, ty, tz,
     fov: base.fov,
   };
 }

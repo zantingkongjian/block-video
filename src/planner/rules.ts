@@ -75,10 +75,10 @@ function sceneFor(say: string, index: number, total: number): SceneSpec {
   } else {
     props.push({ kind: "platform", at: [0, 0] });
   }
-  if (has(/树|林|森/)) props.push({ kind: "tree", at: [5, 1] });
+  if (has(/树|林|森/)) props.push({ kind: "tree", at: [8, -1] });
   if (has(/水|海|河|湖/)) props.push({ kind: "water", at: [6, -2] });
   if (has(/路|街|方向/)) props.push({ kind: "path", at: [-1, 3] });
-  if (has(/人|他|她|我|你/)) props.push({ kind: "character", at: [-2, 4] });
+  if (has(/人|他|她|我|你/)) props.push({ kind: "character", at: [-1.5, 6] });
   const num = say.match(/\d+/);
   if (num && has(/件|个|盏|只留|数字/)) {
     props.push({ kind: "text", text: num[0], at: [3, 3, -1], color: "#e0a15c" });

@@ -145,9 +145,14 @@ export function composeStroll(text: string): Stroll {
     for (const at of OPEN_WALK.flowers) props.push(placed("blossom", at));
   }
   if (has(text, /凳|椅|长椅|坐下|休息|饭后/)) props.push(placed("bench", OPEN_WALK.bench));
-  props.push(placed("minifig", OPEN_WALK.walker.at, { to: OPEN_WALK.walker.to }));
+  props.push(placed("walker", OPEN_WALK.walker.at, { to: OPEN_WALK.walker.to, outfit: "navy", pose: "stand" }));
   if (has(text, /说话|聊天|交谈|有人|别人|朋友/)) {
-    props.push(placed("minifig", OPEN_WALK.listener.at, { color: OPEN_WALK.listener.shirt }));
+    const seated = has(text, /凳|椅|长椅|坐下|休息|饭后/);
+    const outfit = has(text, /绿衣|青衣/) ? "moss" : OPEN_WALK.listener.outfit;
+    props.push(placed("walker", seated ? OPEN_WALK.bench : OPEN_WALK.listener.at, {
+      pose: seated ? "sit" : "stand",
+      outfit,
+    }));
   }
   if (has(text, /车|汽车|开车/)) props.push(placed("hatch", OPEN_WALK.car.at, { to: OPEN_WALK.car.to }));
   if (has(text, /水|海|河|湖/)) props.push(placed("pond", [5.2, -2.2]));

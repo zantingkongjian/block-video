@@ -4,7 +4,8 @@ import path from "node:path";
 import test from "node:test";
 import { parseStoryboard } from "../src/schema.js";
 import { normalizeScript, planWithRules } from "../src/planner/rules.js";
-import { stanceFootDrift } from "../src/library/gait.js";
+import { kneeFlexRange, rigidSole, sitPose, stanceFootDrift, swingFootClearance, swingSoleMin } from "../src/library/gait.js";
+import { WALKER } from "../src/library/catalog.js";
 import { skyBlend, vehicleProgress } from "../src/scene/anim.js";
 import { strollLight } from "../src/library/compose.js";
 import { countTokens } from "../src/library/tokens.js";
@@ -59,19 +60,22 @@ test("an open walk longer than three sentences stays one continuous lane", () =>
   assert.deepEqual(board.shots[0].scene.light, ["morning", "paper", "overcast", "dusk"]);
   const props = board.shots[0].scene.props ?? [];
   const ids = props.map((prop) => prop.asset);
-  for (const id of ["baseplate", "lane", "broad-oak", "blossom", "bench", "minifig", "hatch"]) {
+  for (const id of ["baseplate", "lane", "broad-oak", "blossom", "bench", "walker", "hatch"]) {
     assert.ok(ids.includes(id), id);
   }
-  assert.equal(ids.filter((id) => id === "minifig").length, 2);
+  assert.equal(ids.filter((id) => id === "walker").length, 2);
+  assert.ok(!ids.includes("minifig"));
   assert.ok(!ids.includes("podium"));
   assert.ok(!ids.includes("cottage"));
-  const walker = props.find((prop) => prop.asset === "minifig" && prop.to);
+  const walker = props.find((prop) => prop.asset === "walker" && prop.to);
   const at = walker?.at ?? [];
   const to = walker?.to ?? [];
   const dist = Math.hypot((to[0] ?? 0) - (at[0] ?? 0), (to[1] ?? 0) - (at[1] ?? 0));
   assert.ok(dist >= 3, `walk ${dist}`);
-  const listener = props.find((prop) => prop.asset === "minifig" && !prop.to);
-  assert.equal(listener?.color, "#b85a3d");
+  assert.equal(walker?.outfit, "navy");
+  const listener = props.find((prop) => prop.asset === "walker" && !prop.to);
+  assert.equal(listener?.pose, "sit");
+  assert.equal(listener?.outfit, "rust");
   const fails = evaluateScene(board).filter((item) => item.status === "fail");
   assert.deepEqual(fails.map((item) => `${item.id} ${item.detail}`), []);
 });
@@ -88,7 +92,8 @@ test("open-walk keywords are generic and a built scene stays sentence by sentenc
   assert.ok(ids.includes("broad-oak"));
   assert.ok(ids.includes("blossom"));
   assert.ok(!ids.includes("bench"));
-  assert.equal(ids.filter((id) => id === "minifig").length, 1);
+  assert.equal(ids.filter((id) => id === "walker").length, 1);
+  assert.equal(board.shots[0].scene.props?.find((prop) => prop.asset === "walker")?.pose, "stand");
   const city = readFileSync(path.join(packageRoot(), "examples", "focus.txt"), "utf8");
   const built = planWithRules(city);
   assert.ok(built.shots.length >= 3);
@@ -109,5 +114,22 @@ test("sky blend and a passing car are pure functions of time", () => {
 
 test("stance foot stays planted and cl100k counts a real token", () => {
   assert.ok(stanceFootDrift(4.5) < 1e-6, String(stanceFootDrift(4.5)));
+  assert.ok(stanceFootDrift(5.55, WALKER) < 1e-6, String(stanceFootDrift(5.55, WALKER)));
   assert.equal(countTokens("hello"), 1);
+});
+
+test("an articulated knee lifts the swing foot and a sit pose puts the hip on the seat", () => {
+  const clearance = swingFootClearance(5.55);
+  assert.ok(clearance >= 0.15 && clearance <= 0.45, `clearance ${clearance}`);
+  assert.ok(swingSoleMin(5.55) >= -0.02, `sole ${swingSoleMin(5.55)}`);
+  assert.ok(kneeFlexRange(5.55) >= 0.4, `knee ${kneeFlexRange(5.55)}`);
+  for (const theta of [0, 0.2, 0.45, 0.7]) {
+    assert.ok(Math.abs(rigidSole(theta)) < 1e-6, `rigid ${theta} ${rigidSole(theta)}`);
+  }
+  const sit = sitPose();
+  const standing = WALKER.foot + WALKER.thigh + WALKER.shin;
+  assert.ok(sit.hipY < standing - 0.2, `hip ${sit.hipY}`);
+  assert.ok(sit.hipY > 0.5);
+  assert.ok(sit.knee > 1);
+  assert.ok(Math.abs(sit.soleY) < 1e-6, `sit sole ${sit.soleY}`);
 });

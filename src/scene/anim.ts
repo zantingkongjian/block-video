@@ -1,5 +1,6 @@
 import type { Animation, Beats, Block } from "../types.js";
-import { sampleGait } from "../library/gait.js";
+import { articulatedJoints, limbPoints, sampleGait, sitPose } from "../library/gait.js";
+import { WALKER } from "../library/catalog.js";
 
 export interface Placement {
   x: number;
@@ -200,7 +201,80 @@ function vehiclePlacement(block: Block, t: number, duration: number): Placement 
   };
 }
 
+const ARTICULATED = new Set<Block["rig"]>([
+  "thigh", "shin", "foot", "upper-arm", "forearm", "hat", "bag", "hip-ball", "knee-ball", "elbow-ball",
+]);
+
+function yawPoint(facing: number, wx: number, wz: number, lx: number, sz: number): { x: number; z: number } {
+  const cos = Math.cos(facing);
+  const sin = Math.sin(facing);
+  return { x: wx + lx * cos + sz * sin, z: wz - lx * sin + sz * cos };
+}
+
+function pivotAt(
+  facing: number,
+  wx: number,
+  wz: number,
+  lx: number,
+  sy: number,
+  sz: number,
+  rx: number,
+  joint: number,
+): Placement {
+  const point = yawPoint(facing, wx, wz, lx, sz);
+  return { x: point.x, y: sy - joint, z: point.z, visible: true, rx, ry: facing, rz: 0, joint };
+}
+
+function articulatedPlacement(block: Block, t: number, duration: number, mode: Animation, beats?: Beats | ResolvedBeats): Placement {
+  const spec = WALKER;
+  const rootX = block.rootX ?? block.x;
+  const rootZ = block.rootZ ?? block.z;
+  const goalX = block.goalX ?? rootX;
+  const goalZ = block.goalZ ?? rootZ;
+  const dx = goalX - rootX;
+  const dz = goalZ - rootZ;
+  const dist = Math.hypot(dx, dz);
+  const facing = dist > 0.08 ? Math.atan2(dx, dz) : 0;
+  const [w0f, w1f] = walkWindow(mode, beats);
+  const raw = dist > 0.08 ? clamp((t - w0f * duration) / Math.max(0.2, (w1f - w0f) * duration), 0, 1) : 0;
+  const sitting = block.pose === "sit";
+  const sit = sitting ? sitPose(spec) : undefined;
+  const frame = sitting ? undefined : articulatedJoints(dist, raw, spec);
+  const phase: 0 | 1 = block.phase === 1 ? 1 : 0;
+  const hipY = sit ? sit.hipY : frame!.hipY;
+  const hipPitch = sit ? sit.hipPitch : frame!.hipPitch[phase];
+  const knee = sit ? sit.knee : frame!.knee[phase];
+  const progress = sit || dist < 0.08 ? 0 : frame!.progress;
+  const wx = rootX + dx * progress;
+  const wz = rootZ + dz * progress;
+  const lx = block.localX ?? 0;
+  const stand = spec.foot + spec.thigh + spec.shin;
+  if (block.rig === "body" || block.rig === "hat" || block.rig === "bag") {
+    const point = yawPoint(facing, wx, wz, lx, block.localZ ?? 0);
+    return { x: point.x, y: block.y + (hipY - stand), z: point.z, visible: true, rx: 0, ry: facing, rz: 0, joint: 0 };
+  }
+  const armPitch = sitting ? 0.35 : -frame!.hipPitch[phase] * 0.7;
+  const elbow = sitting ? 0.55 : frame!.elbow[phase];
+  const limb = limbPoints(spec, hipY, hipPitch, knee);
+  const joint = block.joint ?? 0;
+  if (block.rig === "hip-ball") return pivotAt(facing, wx, wz, lx, hipY, 0, 0, 0);
+  if (block.rig === "thigh") return pivotAt(facing, wx, wz, lx, hipY, 0, -hipPitch, joint);
+  if (block.rig === "knee-ball") return pivotAt(facing, wx, wz, lx, limb.kneeY, limb.kneeZ, 0, 0);
+  if (block.rig === "shin") return pivotAt(facing, wx, wz, lx, limb.kneeY, limb.kneeZ, -(hipPitch - knee), joint);
+  if (block.rig === "foot") return pivotAt(facing, wx, wz, lx, limb.ankleY - spec.foot / 2, limb.ankleZ, 0, 0);
+  const shoulderY = hipY + spec.shoulder;
+  const elbowZ = spec.upperArm * Math.sin(armPitch);
+  const elbowY = shoulderY - spec.upperArm * Math.cos(armPitch);
+  const forePitch = armPitch - elbow;
+  if (block.rig === "upper-arm") return pivotAt(facing, wx, wz, lx, shoulderY, 0, -armPitch, joint);
+  if (block.rig === "elbow-ball") return pivotAt(facing, wx, wz, lx, elbowY, elbowZ, 0, 0);
+  return pivotAt(facing, wx, wz, lx, elbowY, elbowZ, -forePitch, joint);
+}
+
 function characterPlacement(block: Block, t: number, duration: number, mode: Animation, beats?: Beats | ResolvedBeats): Placement {
+  if (block.pose === "sit" || block.pose === "stand" || ARTICULATED.has(block.rig)) {
+    return articulatedPlacement(block, t, duration, mode, beats);
+  }
   const rootX = block.rootX ?? block.x;
   const rootZ = block.rootZ ?? block.z;
   const goalX = block.goalX ?? rootX;

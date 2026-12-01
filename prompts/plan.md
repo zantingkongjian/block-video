@@ -10,7 +10,8 @@
 - scene.animation 只能是 build、hold、collapse、explode、play。第一镜用 build 或 play，其余多用 hold。户外的一镜走路用 hold。
 - play 是同一场景里的搭积木、走路、灭一盏灯。角色要离开墙，树不要插进屋顶。走路至少跨 3 颗凸点。可选 beats 和 character.to。
 - 可选 scene.light：早上 morning、白天 paper、阴天 overcast、晚上 dusk。只写一个就不动，写多个就按这个顺序在这一镜里慢慢过渡。
-- 可选 props[].asset，只能是 baseplate、cottage、oak、broad-oak、minifig、tower-keep、lane、pond、knoll、podium、hatch、blossom、bench。不写就按 kind 用默认件。
+- 可选 props[].asset，只能是 baseplate、cottage、oak、broad-oak、minifig、walker、tower-keep、lane、pond、knoll、podium、hatch、blossom、bench。不写就按 kind 用默认件。minifig 没有膝盖。walker 是积木人，髋和膝都能弯。户外走路用 walker。
+- 可选 pose：stand 或 sit。sit 是坐在长椅上。可选 outfit：navy、rust、moss。
 - 文案里没有的数字不要写进 text。text 最多 4 个字。
 - 不编造镜头里没有说出口的广告语。
 

@@ -1,7 +1,7 @@
 import type { Block, ExpandedScene, Prop, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 import { themeByName } from "./palette.js";
 import { ldrawToBlocks } from "./ldraw.js";
-import { OAK, TILE, assetById, defaultAssetId, figureRecipe, houseRecipe, treeRecipe } from "../library/catalog.js";
+import { OAK, SEAT_TOP, TILE, WALKER, assetById, defaultAssetId, figureRecipe, houseRecipe, outfitById, treeRecipe } from "../library/catalog.js";
 
 interface Cell {
   x: number;
@@ -73,6 +73,7 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
         z = placed.z;
         const goal = prop.to ? clearCharacter(groundXZ(prop.to).x, groundXZ(prop.to).z, houses) : undefined;
         if (style === "voxel") addCharacterVoxel(cells, x, z, C);
+        else if (prop.asset === "walker") addWalker(direct, x, z, goal, prop);
         else addCharacterLego(direct, x, z, goal, C, prop.asset, prop.color);
         break;
       }
@@ -407,6 +408,71 @@ function addTreeVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<typeo
   void C;
 }
 
+function addWalker(
+  direct: Block[],
+  ox: number,
+  oz: number,
+  goal: { x: number; z: number } | undefined,
+  prop: Prop,
+): void {
+  const spec = WALKER;
+  const look = outfitById(prop.outfit);
+  const pose: Block["pose"] = prop.pose === "sit" ? "sit" : "stand";
+  const stand = spec.foot + spec.thigh + spec.shin;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    rig: Block["rig"],
+    phase: number,
+    joint: number,
+    shape: Block["shape"] = "studded",
+  ) => {
+    direct.push({
+      x: ox + lx, y, z: oz + lz, w, h, d, color, shape,
+      tag: "character", order: 0, rig, phase, joint, pose,
+      rootX: ox, rootZ: oz, localX: lx, localZ: lz,
+      goalX: goal?.x, goalZ: goal?.z,
+    });
+  };
+  const side = (phase: 0 | 1) => (phase === 0 ? -1 : 1) * spec.stance;
+  for (const phase of [0, 1] as const) {
+    const lx = side(phase);
+    push(lx, stand, 0, 0.2, 0.2, 0.2, look.joint, "hip-ball", phase, 0, "box");
+    const thighH = spec.thigh * 0.78;
+    push(lx, stand - thighH / 2, 0, 0.28, thighH, 0.3, look.pants, "thigh", phase, thighH / 2);
+    push(lx, stand - spec.thigh, 0, 0.18, 0.18, 0.18, look.joint, "knee-ball", phase, 0, "box");
+    const shinH = spec.shin * 0.78;
+    push(lx, stand - spec.thigh - shinH / 2, 0, 0.24, shinH, 0.26, look.pants, "shin", phase, shinH / 2);
+    push(lx, spec.foot / 2, 0.06, 0.32, spec.foot, 0.48, look.shoe, "foot", phase, 0);
+    const armX = (phase === 0 ? -1 : 1) * 0.56;
+    const shoulderY = stand + spec.shoulder;
+    const upperH = spec.upperArm * 0.78;
+    push(armX, shoulderY - upperH / 2, 0, 0.22, upperH, 0.22, look.shirt, "upper-arm", phase, upperH / 2);
+    push(armX, shoulderY - spec.upperArm, 0, 0.14, 0.14, 0.14, look.joint, "elbow-ball", phase, 0, "box");
+    const foreH = spec.foreArm * 0.78;
+    push(armX, shoulderY - spec.upperArm - foreH / 2, 0, 0.2, foreH, 0.2, look.skin, "forearm", phase, foreH / 2);
+  }
+  push(0, stand + 0.12, 0, 0.72, 0.28, 0.42, look.pants, "body", 0, 0);
+  push(0, stand + 0.4, 0, 0.84, 0.34, 0.46, look.shirt, "body", 0, 0);
+  push(0, stand + 0.66, 0, 0.76, 0.26, 0.4, look.shirt, "body", 0, 0);
+  push(0, stand + spec.shoulder, 0, 1.16, 0.16, 0.4, look.shirt, "body", 0, 0);
+  push(-0.52, stand + spec.shoulder + 0.02, 0, 0.22, 0.14, 0.28, look.shirt, "body", 0, 0);
+  push(0.52, stand + spec.shoulder + 0.02, 0, 0.22, 0.14, 0.28, look.shirt, "body", 0, 0);
+  const headY = stand + spec.shoulder + 0.1 + spec.head / 2;
+  push(0, headY, 0, 0.62, spec.head, 0.58, look.skin, "body", 0, 0);
+  push(-0.14, headY + 0.02, 0.28, 0.08, 0.08, 0.05, "#1c1c1c", "body", 0, 0, "box");
+  push(0.14, headY + 0.02, 0.28, 0.08, 0.08, 0.05, "#1c1c1c", "body", 0, 0, "box");
+  push(0, headY + spec.head / 2 + 0.06, 0, 0.66, 0.14, 0.62, look.hair, "hat", 0, 0);
+  push(0, headY + spec.head / 2 + 0.16, 0, look.brim ? 0.78 : 0.7, 0.1, look.brim ? 0.78 : 0.66, look.hat, "hat", 0, 0);
+  if (look.brim) push(0, headY + spec.head / 2 + 0.08, 0.28, 0.7, 0.06, 0.28, look.hat, "hat", 0, 0);
+  if (look.bagOn) push(spec.stance + 0.42, stand + 0.18, 0.02, 0.26, 0.34, 0.18, look.bag, "bag", 0, 0);
+}
+
 function addCharacterLego(
   direct: Block[],
   ox: number,
@@ -455,8 +521,8 @@ function addCharacterLego(
       goalZ: goal?.z,
     });
   };
-  push(-spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 0, legH / 2);
-  push(spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 1, legH / 2);
+  push(-spec.stance, legH / 2, 0, 0.46, legH, spec.legD, C.pants, "leg", 0, legH / 2);
+  push(spec.stance, legH / 2, 0, 0.46, legH, spec.legD, C.pants, "leg", 1, legH / 2);
   const torsoY = legH + torsoH / 2;
   push(0, torsoY, 0, spec.torsoW, torsoH, spec.torsoD, shirt || C.shirt, "body", 0, 0);
   const sleeve = shirt || C.shirt;
@@ -614,10 +680,12 @@ function addFloraVoxel(cells: Cell[], ox: number, oz: number): void {
 }
 
 function addBenchLego(direct: Block[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
-  const y = PH * 2 + 0.28;
-  direct.push({ x: ox, y: y + 0.16, z: oz, w: 2.4, h: 0.32, d: 0.95, color: C.plank, shape: "studded", tag: "seat", order: 0 });
-  direct.push({ x: ox - 1.15, y: y / 2, z: oz, w: 0.34, h: y, d: 0.9, color: C.stone, shape: "box", tag: "seat", order: 0 });
-  direct.push({ x: ox + 1.15, y: y / 2, z: oz, w: 0.34, h: y, d: 0.9, color: C.stone, shape: "box", tag: "seat", order: 0 });
+  const h = 0.28;
+  const seatY = SEAT_TOP - h / 2;
+  const leg = SEAT_TOP - h;
+  direct.push({ x: ox, y: seatY, z: oz, w: 2.2, h, d: 0.9, color: C.plank, shape: "studded", tag: "seat", order: 0 });
+  direct.push({ x: ox - 0.8, y: leg / 2, z: oz, w: 0.28, h: leg, d: 0.7, color: C.stone, shape: "box", tag: "seat", order: 0 });
+  direct.push({ x: ox + 0.8, y: leg / 2, z: oz, w: 0.28, h: leg, d: 0.7, color: C.stone, shape: "box", tag: "seat", order: 0 });
 }
 
 function addBenchVoxel(cells: Cell[], ox: number, oz: number): void {

@@ -143,6 +143,13 @@
           "minLength": 1,
           "maxLength": 32,
           "pattern": "^[a-z0-9-]+$"
+        },
+        "pose": { "enum": ["stand", "sit"] },
+        "outfit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[a-z0-9-]+$"
         }
       }
     }

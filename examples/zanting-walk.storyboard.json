@@ -66,7 +66,7 @@
           },
           {
             "kind": "character",
-            "asset": "minifig",
+            "asset": "walker",
             "at": [
               -0.5,
               6.4
@@ -74,16 +74,19 @@
             "to": [
               -0.5,
               0.85
-            ]
+            ],
+            "outfit": "navy",
+            "pose": "stand"
           },
           {
             "kind": "character",
-            "asset": "minifig",
+            "asset": "walker",
             "at": [
-              -3.35,
-              5.15
+              -5.15,
+              4.05
             ],
-            "color": "#b85a3d"
+            "pose": "sit",
+            "outfit": "rust"
           },
           {
             "kind": "vehicle",

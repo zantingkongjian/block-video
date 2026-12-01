@@ -1,6 +1,7 @@
 import { expandScene } from "../scene/expand.js";
 import { lightLevels, placement, resolveBeats, walkWindow } from "../scene/anim.js";
-import { stanceFootDrift } from "../library/gait.js";
+import { WALKER } from "../library/catalog.js";
+import { kneeFlexRange, midSwingRaw, stanceFootDrift, swingFootClearance, swingSoleMin } from "../library/gait.js";
 import type { Block, Storyboard } from "../types.js";
 import { THRESHOLDS } from "./thresholds.js";
 import type { Check } from "./types.js";
@@ -65,7 +66,9 @@ export function evaluateScene(board: Storyboard): Check[] {
       checks.push(check(`shot${index}.clip`, hits === 0, hits ? `角色和墙重叠 ${hits} 次采样` : "角色没有穿墙"));
     }
     if (figure.length && (mode === "play" || mode === "hold")) {
-      const body = figure.find((block) => block.rig === "body" && block.h > 0.8) ?? figure[0];
+      const body = figure.find((block) => block.rig === "body" && block.goalX !== undefined)
+        ?? figure.find((block) => block.rig === "body" && block.h > 0.8)
+        ?? figure[0];
       let hidden = 0;
       let maxJump = 0;
       let prev: { x: number; z: number } | null = null;
@@ -94,7 +97,8 @@ export function evaluateScene(board: Storyboard): Check[] {
           `走路 ${dist.toFixed(2)} 凸点，至少 ${THRESHOLDS.minWalkStuds}`,
           { value: Number(dist.toFixed(3)) },
         ));
-        const drift = stanceFootDrift(dist);
+        const articulated = figure.some((block) => block.rig === "foot");
+        const drift = stanceFootDrift(dist, articulated ? WALKER : undefined);
         checks.push(check(
           `shot${index}.foot`,
           drift <= THRESHOLDS.footDriftStuds,
@@ -110,6 +114,51 @@ export function evaluateScene(board: Storyboard): Check[] {
           moved > dist * 0.85,
           `走步窗口内移动 ${moved.toFixed(2)} / ${dist.toFixed(2)} 凸点`,
           { value: Number(moved.toFixed(3)) },
+        ));
+      }
+      const feet = figure.filter((block) => block.rig === "foot" && block.goalX !== undefined);
+      if (feet.length && body.goalX !== undefined) {
+        const clearance = swingFootClearance(dist);
+        const flexed = kneeFlexRange(dist);
+        const lowest = swingSoleMin(dist);
+        checks.push(check(
+          `shot${index}.clearance`,
+          clearance >= THRESHOLDS.footClearance && lowest >= -0.02,
+          `摆动脚中段离地 ${clearance.toFixed(3)} 凸点，至少 ${THRESHOLDS.footClearance}；全程最低 ${lowest.toFixed(3)}`,
+          { value: Number(clearance.toFixed(3)) },
+        ));
+        checks.push(check(
+          `shot${index}.knee`,
+          flexed >= THRESHOLDS.kneeFlexMin,
+          `膝关节在一步内变化 ${flexed.toFixed(2)} 弧度，至少 ${THRESHOLDS.kneeFlexMin}`,
+          { value: Number(flexed.toFixed(3)) },
+        ));
+        const [w0, w1] = walkWindow(mode, beats);
+        const tMid = (w0 + midSwingRaw(dist) * (w1 - w0)) * dur;
+        const rendered = feet.map((foot) => {
+          const pose = placement(foot, 1, tMid, dur, mode, { x: 0, z: 0 }, beats);
+          return pose.y - foot.h / 2;
+        });
+        const renderedClear = Math.max(...rendered);
+        checks.push(check(
+          `shot${index}.clearance-mesh`,
+          Math.abs(renderedClear - clearance) < 0.05,
+          `画面里摆动脚离地 ${renderedClear.toFixed(3)}，步态函数 ${clearance.toFixed(3)}`,
+          { value: Number(renderedClear.toFixed(3)) },
+        ));
+      }
+      const seated = figure.filter((block) => block.rig === "foot" && block.pose === "sit");
+      if (seated.length) {
+        const bottoms = seated.map((foot) => {
+          const pose = placement(foot, 1, dur * 0.5, dur, mode, { x: 0, z: 0 }, beats);
+          return pose.y - foot.h / 2;
+        });
+        const gap = Math.max(...bottoms.map((bottom) => Math.abs(bottom)));
+        checks.push(check(
+          `shot${index}.sit`,
+          gap <= 0.05,
+          `坐下时脚离地 ${bottoms.map((bottom) => bottom.toFixed(3)).join(" / ")} 凸点`,
+          { value: Number(gap.toFixed(3)) },
         ));
       }
     }

@@ -20,6 +20,10 @@ export const THRESHOLDS = {
   jumpStudsPerFrame: 0.25,
   minWalkStuds: 3,
   footDriftStuds: 0.08,
+  /** Swing-foot sole above the pad at mid-stride, for a figure with knees. */
+  footClearance: 0.15,
+  /** Knee flexion must actually change during a step, in radians. */
+  kneeFlexMin: 0.4,
   roofMaxW: 2,
   roofMaxD: 1,
   /** Full 1080×1920 delivery. Over budget warns; over the hard cap fails. */
@@ -32,6 +36,6 @@ export const THRESHOLDS = {
 
 export const MANUAL = [
   "烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。",
-  "支撑脚在一步之内沿路径的落点由步态函数锁住。腿是一整块直砖，摆动的那只脚会贴地掠过，没有膝关节。",
+  "经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。",
   "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。",
 ];

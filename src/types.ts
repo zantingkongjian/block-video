@@ -31,6 +31,10 @@ export interface Prop {
   to?: number[];
   /** Library id, such as cottage or minifig. Omitted props use the kind's default. */
   asset?: string;
+  /** stand keeps the walk or idle pose. sit flexes hips and knees onto a seat. */
+  pose?: "stand" | "sit";
+  /** Clothing palette id: navy, rust, or moss. Walker figures only. */
+  outfit?: string;
 }
 
 export interface CameraSpec {
@@ -101,7 +105,9 @@ export interface Block {
   delay?: number;
   /** One window uses "fade" so a play shot can turn a single light off. */
   lamp?: "keep" | "fade";
-  rig?: "body" | "leg" | "arm" | "wheel";
+  rig?: "body" | "leg" | "arm" | "wheel" | "thigh" | "shin" | "foot" | "upper-arm" | "forearm" | "hat" | "bag" | "hip-ball" | "knee-ball" | "elbow-ball";
+  /** Sit keeps hips and knees flexed instead of walking. */
+  pose?: "stand" | "sit";
   /** 0 or 1, opposite sides of a walk cycle. */
   phase?: number;
   /** Local Y of the swing pivot, relative to the block centre. */

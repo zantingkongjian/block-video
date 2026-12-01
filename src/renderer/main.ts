@@ -5,9 +5,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { LDrawLoader } from "three/examples/jsm/loaders/LDrawLoader.js";
 import { expandScene, orderBlocks } from "../scene/expand.js";
 import { themeByName } from "../scene/palette.js";
-import { cameraPose, framingFromBlocks, type Framing } from "../scene/camera.js";
+import { cameraPose, framingFromBlocks, pathPose, type Framing } from "../scene/camera.js";
 import { lightLevels, placement, resolveBeats, skyBlend, sunPose, type ResolvedBeats } from "../scene/anim.js";
-import type { Animation, Block, CameraMove, Palette, Quality, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
+import type { Animation, Block, CameraBeat, CameraMove, Palette, Quality, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 
 export interface RenderPayload {
   style: Style;
@@ -17,7 +17,7 @@ export interface RenderPayload {
   height: number;
   seed: number;
   quality: Quality;
-  camera: { move?: CameraMove; orbitDeg?: number; dolly?: number };
+  camera: { move?: CameraMove; orbitDeg?: number; dolly?: number; path?: CameraBeat[] };
   fontUrl?: string;
   ldrawBase?: string;
 }
@@ -69,6 +69,9 @@ class Engine {
   private hemi: THREE.HemisphereLight | null = null;
   private skyTex: THREE.CanvasTexture | null = null;
   private lightStops: ThemeName[] = [];
+  private sourceBlocks: Block[] = [];
+  private cameraPath: CameraBeat[] = [];
+  private aspect = 9 / 16;
 
   async init(payload: RenderPayload): Promise<void> {
     this.palette = themeByName(payload.theme);
@@ -77,6 +80,8 @@ class Engine {
     this.orbitDeg = payload.camera.orbitDeg ?? 11;
     this.dolly = payload.camera.dolly;
     this.beats = resolveBeats(payload.scene.beats);
+    this.cameraPath = payload.camera.path ?? [];
+    this.aspect = payload.width / payload.height;
     this.quality = payload.quality;
     this.keepMats = [];
     this.fadeMats = [];
@@ -173,6 +178,7 @@ class Engine {
     const textBlocks = await rasterText(expanded.texts, payload.fontUrl);
     blocks = blocks.concat(textBlocks);
     orderBlocks(blocks);
+    this.sourceBlocks = blocks;
     this.center = centroid(blocks);
     this.framing = framingFromBlocks(blocks, payload.width / payload.height);
     const walker = blocks.find((block) => block.tag === "character" && block.goalX !== undefined);
@@ -186,11 +192,13 @@ class Engine {
 
   frame(t: number, duration: number): { jpeg: string; checksum: number; variance: number } {
     if (!this.ready) throw new Error("renderer 尚未 init");
-    const pose = cameraPose(this.framing, this.move, t, duration, {
-      orbitDeg: this.orbitDeg,
-      dolly: this.dolly,
-      focus: this.focus ?? undefined,
-    });
+    const pose = this.cameraPath.length
+      ? pathPose(this.sourceBlocks, this.cameraPath, t, duration, this.aspect, this.animation, this.beats)
+      : cameraPose(this.framing, this.move, t, duration, {
+        orbitDeg: this.orbitDeg,
+        dolly: this.dolly,
+        focus: this.focus ?? undefined,
+      });
     this.camera.fov = pose.fov;
     this.camera.position.set(pose.px, pose.py, pose.pz);
     this.camera.lookAt(pose.tx, pose.ty, pose.tz);

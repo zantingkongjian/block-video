@@ -1,5 +1,5 @@
-import type { Animation, CameraMove, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
-import { composeArc, composeStroll, isOpenWalk, isShortWalk, propsForSentence } from "../library/compose.js";
+import type { Animation, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
+import { cameraForProps, composeArc, composeStroll, isOpenWalk, isShortWalk, propsForSentence } from "../library/compose.js";
 
 const SPLIT = /(?<=[。！？!?])/;
 
@@ -68,13 +68,15 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
       shots: [shot],
     };
   }
-  const moves: CameraMove[] = ["orbit", "dolly-in", "crane", "dolly-out", "static"];
-  const shots: Shot[] = sentences.map((say, index) => ({
-    say,
-    durationHint: hintFor(say),
-    camera: { move: moves[index % moves.length], orbitDeg: 12 },
-    scene: sceneFor(say, index, sentences.length),
-  }));
+  const shots: Shot[] = sentences.map((say, index) => {
+    const scene = sceneFor(say, index, sentences.length);
+    return {
+      say,
+      durationHint: hintFor(say),
+      camera: cameraForProps(scene.props ?? [], scene.animation, true),
+      scene,
+    };
+  });
   return {
     v: 1,
     title,

@@ -37,10 +37,24 @@ export interface Prop {
   outfit?: string;
 }
 
+export type CameraBeatMove = "establish" | "follow" | "close" | "glance";
+
+/** One sample on a continuous camera path. `at` is a fraction of the shot. */
+export interface CameraBeat {
+  at: number;
+  move: CameraBeatMove;
+  /** scene, walker, sitter, car, tree, flora, grove, or knee. */
+  subject?: string;
+  /** Distance multiplier. Above 1 is wider. */
+  tightness?: number;
+}
+
 export interface CameraSpec {
   move?: CameraMove;
   orbitDeg?: number;
   dolly?: number;
+  /** Eased path. When present it replaces the single move. */
+  path?: CameraBeat[];
 }
 
 /** Fractions of the shot, each pair [start, end] in 0..1. */

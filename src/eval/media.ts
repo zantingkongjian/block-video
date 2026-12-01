@@ -246,7 +246,7 @@ export async function readSubtitleGaps(
         const i = base + (y * sampleW + x) * 3;
         if (isGlyphPixel(stdout[i], stdout[i + 1], stdout[i + 2])) hits += 1;
       }
-      if (hits >= 5) {
+      if (hits >= 8) {
         lowest = y;
         break;
       }

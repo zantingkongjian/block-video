@@ -1,5 +1,6 @@
 import { expandScene } from "../scene/expand.js";
 import { lightLevels, placement, resolveBeats, walkWindow } from "../scene/anim.js";
+import { CAMERA_LIMITS, cameraStep, liveSubjectBounds, pathPose, projectBounds } from "../scene/camera.js";
 import { WALKER } from "../library/catalog.js";
 import { kneeFlexRange, midSwingRaw, stanceFootDrift, swingFootClearance, swingSoleMin } from "../library/gait.js";
 import type { Block, Storyboard } from "../types.js";
@@ -171,6 +172,53 @@ export function evaluateScene(board: Storyboard): Check[] {
         hiddenEarly > 0 && hiddenLate === 0,
         `开场未落地 ${hiddenEarly} 块，结束时仍藏着 ${hiddenLate} 块`,
       ));
+    }
+    const cameraPath = shot.camera?.path;
+    if (cameraPath && cameraPath.length >= 2 && style === "lego") {
+      const aspect = 1080 / 1920;
+      const frames = Math.max(8, Math.round(dur * 30));
+      let maxMove = 0;
+      let maxTurn = 0;
+      let prev = pathPose(scene.blocks, cameraPath, 0, dur, aspect, mode, shot.scene.beats);
+      for (let i = 1; i <= frames; i++) {
+        const pose = pathPose(scene.blocks, cameraPath, (dur * i) / frames, dur, aspect, mode, shot.scene.beats);
+        const step = cameraStep(prev, pose);
+        maxMove = Math.max(maxMove, step.move);
+        maxTurn = Math.max(maxTurn, step.turn);
+        prev = pose;
+      }
+      checks.push(check(
+        `shot${index}.camera-move`,
+        maxMove <= CAMERA_LIMITS.stepStuds && maxTurn <= CAMERA_LIMITS.turnRad,
+        `镜头单帧平移 ${maxMove.toFixed(3)} 凸点（上限 ${CAMERA_LIMITS.stepStuds}），转角 ${maxTurn.toFixed(3)} 弧度（上限 ${CAMERA_LIMITS.turnRad}）`,
+        { value: Number(maxMove.toFixed(4)) },
+      ));
+      for (const beat of cameraPath) {
+        if (beat.move !== "close" && beat.move !== "glance" && beat.move !== "follow") continue;
+        if (!beat.subject || beat.subject === "scene") continue;
+        const t = beat.at * dur;
+        const pose = pathPose(scene.blocks, cameraPath, t, dur, aspect, mode, shot.scene.beats);
+        const box = liveSubjectBounds(scene.blocks, beat.subject, t, dur, mode, shot.scene.beats);
+        const view = projectBounds(pose, box, aspect);
+        const bottom = (view.minY + 1) / 2;
+        if (beat.move === "follow") {
+          const cx = (view.minX + view.maxX) / 2;
+          const cy = (view.minY + view.maxY) / 2;
+          checks.push(check(
+            `shot${index}.follow-${beat.subject}`,
+            view.inFront && Math.abs(cx) <= CAMERA_LIMITS.followNdc && Math.abs(cy) <= CAMERA_LIMITS.followNdc,
+            `${beat.subject} 在 ${beat.at.toFixed(2)} 处画面中心偏移 x ${cx.toFixed(2)} y ${cy.toFixed(2)}`,
+          ));
+          continue;
+        }
+        const need = beat.move === "close" ? CAMERA_LIMITS.closeFraction : CAMERA_LIMITS.glanceFraction;
+        checks.push(check(
+          `shot${index}.${beat.move}-${beat.subject}`,
+          view.inFront && view.height >= need && bottom >= CAMERA_LIMITS.subtitleBand && view.maxY <= 1.45 && view.minX >= -1.35 && view.maxX <= 1.35,
+          `${beat.subject} 占画面高度 ${(view.height * 100).toFixed(0)}%（至少 ${(need * 100).toFixed(0)}%），底边在 ${(bottom * 100).toFixed(0)}%`,
+          { value: Number(view.height.toFixed(3)) },
+        ));
+      }
     }
     const fade = scene.blocks.some((block) => block.lamp === "fade");
     const keep = scene.blocks.some((block) => block.lamp === "keep" || (block.emissive && block.lamp !== "fade"));

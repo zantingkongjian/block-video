@@ -101,7 +101,7 @@ node dist/cli.js render examples/dusk.txt -o examples/sample/dusk.mp4 --crf 18
 
 `examples/dusk.txt` 用的是塔、路、树和方块人，不是夜里那间小屋。成片在 [examples/sample/dusk.mp4](examples/sample/dusk.mp4)（7.4 秒，约 3.5 MB）。这台机器上渲了 92 秒，评估通过，规则分镜 token 为 0。
 
-同一条命令也可以吃一段更长的口播。`examples/zanting-walk.txt` 是五句户外走路。改规划器之前，规则分镜把它切成五镜夜景展台（[examples/sample/zanting-walk.baseline.mp4](examples/sample/zanting-walk.baseline.mp4)，21.1 秒，约 7.0 MB，墙钟 259 秒，评估 21 项通过）。现在收成一镜：积木人沿小路走 5.55 凸点，摆动的脚在步子中段离地 0.21 凸点。旁边有车、大树、花草，另一个人坐在长椅上。天空从早上过渡到阴天再落到晚上。成片是 [examples/sample/zanting-walk.mp4](examples/sample/zanting-walk.mp4)（19.5 秒，约 9.8 MB，1080×1920，30fps，H.264 `yuv420p` bt709）。这台机器上渲了 204 秒，评估 27 项通过。屈膝的静帧在 [examples/sample/zanting-walk-swing.jpg](examples/sample/zanting-walk-swing.jpg)。口播一个字没改。改规划器之前，这段文案的可选 LLM 估计是 prompt 630、completion 481。
+同一条命令也可以吃一段更长的口播。`examples/zanting-walk.txt` 是五句户外走路。改规划器之前，规则分镜把它切成五镜夜景展台（[examples/sample/zanting-walk.baseline.mp4](examples/sample/zanting-walk.baseline.mp4)，21.1 秒，约 7.0 MB，墙钟 259 秒，评估 21 项通过）。现在收成一镜，并且镜头会跟着文案走：先全景，再看车、看坐着的人、看树和花，走到中段贴近屈着的膝，最后黄昏拉回全景。积木人走 5.55 凸点，摆动的脚离地 0.21 凸点。成片是 [examples/sample/zanting-walk.mp4](examples/sample/zanting-walk.mp4)（19.5 秒，约 11.5 MB，1080×1920，30fps，H.264 `yuv420p` bt709）。这台机器上渲了 251 秒，评估 35 项通过。膝部特写在 [examples/sample/zanting-walk-knee.jpg](examples/sample/zanting-walk-knee.jpg)。上一版固定全景留在 `examples/sample/zanting-walk.wide.mp4`。口播一个字没改。同样的默认运镜也用在夜里的小屋和黄昏那条路上，不是只给这一条片子。
 
 ```bash
 node dist/cli.js render examples/zanting-walk.txt -o examples/sample/zanting-walk.mp4 --crf 18
@@ -122,9 +122,9 @@ node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.
 | --- | --- | --- | --- |
 | `examples/dusk.txt` 规则分镜（实际成片） | 0 | 0 | 0 |
 | `examples/story.storyboard.json` | 0 | 0 | 0 |
-| 同一段 dusk 文案如果走可选 LLM | 786 | 264 | 1050 |
+| 同一段 dusk 文案如果走可选 LLM | 854 | 357 | 1211 |
 | `examples/zanting-walk.txt` 规则分镜（实际成片） | 0 | 0 | 0 |
-| 同一段走路文案如果走可选 LLM | 861 | 424 | 1285 |
+| 同一段走路文案如果走可选 LLM | 929 | 562 | 1491 |
 
 LLM 的 completion 是规则分镜写出的那份 JSON 的 token 数，一份能通过 schema 的完成内容，不是在线账单。空白会再多几个。只有设置了 `BLOCK_VIDEO_LLM_*` 并用 `--planner llm` 时，报告里的数字才来自接口的 `usage`。不设 key 就能出片。
 
@@ -214,6 +214,7 @@ node dist/cli.js eval examples/story.storyboard.json --video examples/sample/sto
 - `say`：这镜的口播，不改写
 - `durationHint`：没有配音时的秒数
 - `camera.move`：`orbit`、`dolly-in`、`dolly-out`、`crane`、`static`、`reveal`。幅度故意很小。`reveal` 是一次慢推，结尾停住
+- `camera.path`：规则分镜现在默认写一条连续的运镜。`establish` 是全景，`follow` 跟着正在动的人或者车，`close` 贴近一个细节（膝、坐着的人、要灭的窗），`glance` 是看一眼树、塔或花再回来。按 `at`（这一镜的比例）排列，中间用缓动接上，不硬切。主体要留在字幕安全区上面
 - `scene.animation`：`build`（砖按层、按小组落下）、`hold`、`collapse`、`explode`、`play`
 - `play` 在同一场景里先搭房子，再让角色沿 `to` 走到门口，最后灭一盏窗。时间用 `scene.beats`，单位是这一镜的比例
 - 树如果会插进屋顶，角色如果会穿进墙，摆放时会被推开一点
@@ -306,7 +307,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 
 `block-video` turns a short script into a vertical MP4. Scenes are procedural Lego-style bricks or original voxel blocks, rendered with three.js in headless Chromium. Frames are a pure function of time. Voice (optional Edge neural TTS), burned-in Chinese subtitles, and a tiny synthesized bed are mixed with ffmpeg.
 
-No API key is required. Props and motions come from `src/library/catalog.ts`. The default planner maps Chinese keywords onto that catalog and spends 0 tokens. A short script that contains a walk (`examples/dusk.txt`) becomes one `play` shot. A longer outdoor walk with no building in the copy (`examples/zanting-walk.txt`) becomes one `hold` shot. An OpenAI-compatible endpoint is optional. For the dusk script, cl100k_base measures the planner prompt at 786 tokens and a valid storyboard completion at 264 tokens. The walk script measures 861 and 424. A live call records API `usage` instead, and is not required.
+No API key is required. Props and motions come from `src/library/catalog.ts`. The default planner maps Chinese keywords onto that catalog and spends 0 tokens. A short script that contains a walk (`examples/dusk.txt`) becomes one `play` shot. A longer outdoor walk with no building in the copy (`examples/zanting-walk.txt`) becomes one `hold` shot. An OpenAI-compatible endpoint is optional. For the dusk script, cl100k_base measures the planner prompt at 854 tokens and a valid storyboard completion at 357 tokens. The walk script measures 929 and 562. A live call records API `usage` instead, and is not required.
 
 ```bash
 npm install && npm run build && npx playwright install chromium

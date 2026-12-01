@@ -13,7 +13,40 @@
       "durationHint": 8.2,
       "camera": {
         "move": "reveal",
-        "orbitDeg": 10
+        "orbitDeg": 8,
+        "path": [
+          {
+            "at": 0,
+            "move": "establish",
+            "subject": "scene"
+          },
+          {
+            "at": 0.16,
+            "move": "glance",
+            "subject": "tower"
+          },
+          {
+            "at": 0.39,
+            "move": "follow",
+            "subject": "walker"
+          },
+          {
+            "at": 0.63,
+            "move": "glance",
+            "subject": "tree"
+          },
+          {
+            "at": 0.86,
+            "move": "close",
+            "subject": "walker"
+          },
+          {
+            "at": 1,
+            "move": "establish",
+            "subject": "scene",
+            "tightness": 1.06
+          }
+        ]
       },
       "scene": {
         "animation": "play",

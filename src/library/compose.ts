@@ -1,11 +1,11 @@
-import type { Beats, CameraMove, Prop, Style, ThemeName } from "../types.js";
+import type { Animation, Beats, CameraBeat, CameraMove, CameraSpec, Prop, Style, ThemeName } from "../types.js";
 import { OPEN_WALK, PLAY_BEATS, ROUTES, assetById } from "./catalog.js";
 
 export interface Arc {
   props: Prop[];
   animation: "play";
   beats: Beats;
-  camera: { move: CameraMove; orbitDeg: number };
+  camera: CameraSpec;
   theme?: ThemeName;
   style?: Style;
 }
@@ -87,7 +87,7 @@ export function composeArc(text: string): Arc {
     props,
     animation: "play",
     beats: PLAY_BEATS,
-    camera: { move: "reveal", orbitDeg: 10 },
+    camera: cameraForProps(props, "play"),
     theme,
     style,
   };
@@ -112,7 +112,7 @@ export interface Stroll {
   props: Prop[];
   theme: ThemeName;
   light: ThemeName[];
-  camera: { move: CameraMove; orbitDeg: number };
+  camera: { move: CameraMove; orbitDeg: number; path: CameraBeat[] };
   style?: Style;
 }
 
@@ -162,7 +162,121 @@ export function composeStroll(text: string): Stroll {
     props,
     theme,
     light,
-    camera: { move: "reveal", orbitDeg: 8 },
+    camera: strollCamera({
+      car: has(text, /车|汽车|开车/),
+      sitter: has(text, /说话|聊天|交谈|有人|别人|朋友/) && has(text, /凳|椅|长椅|坐下|休息|饭后/),
+      tree: has(text, /树|林|森/),
+      flora: has(text, /花|草/),
+    }),
     style,
   };
+}
+
+export interface SceneCameraFlags {
+  house: boolean;
+  tower: boolean;
+  tree: boolean;
+  flora: boolean;
+  car: boolean;
+  sitter: boolean;
+  /** A character who walks. */
+  walker: boolean;
+  /** That walker has a bending knee. */
+  knee: boolean;
+  lamp: boolean;
+  podium: boolean;
+  build: boolean;
+}
+
+export function flagsForProps(props: Prop[], animation?: Animation): SceneCameraFlags {
+  return {
+    house: props.some((prop) => prop.kind === "house"),
+    tower: props.some((prop) => prop.kind === "tower"),
+    tree: props.some((prop) => prop.kind === "tree"),
+    flora: props.some((prop) => prop.kind === "flora"),
+    car: props.some((prop) => prop.kind === "vehicle"),
+    sitter: props.some((prop) => prop.pose === "sit"),
+    walker: props.some((prop) => prop.kind === "character" && prop.to),
+    knee: props.some((prop) => prop.asset === "walker" && prop.to),
+    lamp: props.some((prop) => prop.kind === "house"),
+    podium: props.some((prop) => prop.kind === "platform"),
+    build: animation === "build" || animation === "play",
+  };
+}
+
+/**
+ * Default camera for any scene. One continuous ease, with a detail beat
+ * on whatever the props actually contain.
+ */
+export function cameraForProps(props: Prop[], animation?: Animation, brief = false): CameraSpec {
+  const flags = flagsForProps(props, animation);
+  const details: CameraBeat[] = [];
+  if (flags.build && flags.house) details.push({ at: 0, move: "glance", subject: "house" });
+  if (flags.car) details.push({ at: 0, move: "glance", subject: "car" });
+  if (flags.sitter) details.push({ at: 0, move: "close", subject: "sitter" });
+  if (flags.tower) details.push({ at: 0, move: "glance", subject: "tower" });
+  if (flags.walker) details.push({ at: 0, move: "follow", subject: "walker" });
+  if (flags.tree && flags.flora) details.push({ at: 0, move: "glance", subject: "grove" });
+  else if (flags.tree) details.push({ at: 0, move: "glance", subject: "tree" });
+  else if (flags.flora) details.push({ at: 0, move: "glance", subject: "flora" });
+  if (flags.knee) details.push({ at: 0, move: "close", subject: "knee" });
+  else if (flags.walker) details.push({ at: 0, move: "close", subject: "walker" });
+  if (flags.lamp) details.push({ at: 0, move: "close", subject: "lamp" });
+  else if (flags.podium && !details.length) details.push({ at: 0, move: "glance", subject: "podium" });
+  if (!details.length) details.push({ at: 0, move: "glance", subject: "scene" });
+  if (brief) {
+    const one = details.find((beat) => beat.move === "close" || beat.move === "glance") ?? details[0];
+    details.length = 0;
+    if (one) details.push(one);
+  } else if (details.length > 4) {
+    const rank = (beat: CameraBeat) => {
+      if (beat.subject === "knee" || beat.subject === "sitter" || beat.subject === "lamp") return 0;
+      if (beat.move === "close") return 1;
+      if (beat.subject === "house" || beat.subject === "car") return 2;
+      if (beat.move === "follow") return 3;
+      return 4;
+    };
+    const keep = new Set(
+      details.map((beat, index) => ({ index, rank: rank(beat) }))
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .slice(0, 4)
+        .map((item) => item.index),
+    );
+    const kept = details.filter((_, index) => keep.has(index));
+    details.length = 0;
+    details.push(...kept);
+  }
+  const start = 0.16;
+  const end = 0.86;
+  details.forEach((beat, index) => {
+    beat.at = details.length === 1
+      ? 0.5
+      : Math.round((start + (end - start) * (index / (details.length - 1))) * 100) / 100;
+  });
+  const path: CameraBeat[] = [
+    { at: 0, move: "establish", subject: "scene" },
+    ...details,
+    { at: 1, move: "establish", subject: "scene", tightness: 1.06 },
+  ];
+  return { move: "reveal", orbitDeg: 8, path };
+}
+
+/** Motivated path for one outdoor walk. Times line up with a typical reading of the lines. */
+export function strollCamera(flags: { car: boolean; sitter: boolean; tree: boolean; flora: boolean }): Stroll["camera"] {
+  const path: CameraBeat[] = [
+    { at: 0, move: "establish", subject: "scene" },
+  ];
+  if (flags.car) {
+    path.push({ at: 0.16, move: "glance", subject: "car" });
+    path.push({ at: 0.24, move: "follow", subject: "car" });
+  }
+  if (flags.sitter) path.push({ at: 0.34, move: "close", subject: "sitter" });
+  path.push({ at: 0.46, move: "follow", subject: "walker" });
+  if (flags.tree && flags.flora) path.push({ at: 0.56, move: "glance", subject: "grove" });
+  else if (flags.tree) path.push({ at: 0.56, move: "glance", subject: "tree" });
+  else if (flags.flora) path.push({ at: 0.56, move: "glance", subject: "flora" });
+  path.push({ at: 0.65, move: "close", subject: "knee" });
+  path.push({ at: 0.8, move: "follow", subject: "walker" });
+  path.push({ at: 1, move: "establish", subject: "scene", tightness: 1.08 });
+  return { move: "reveal", orbitDeg: 8, path };
 }

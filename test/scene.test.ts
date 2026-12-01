@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { expandScene } from "../src/scene/expand.js";
 import { ldrawToBlocks, parseLDrawLines } from "../src/scene/ldraw.js";
-import { cameraPose, framingFromBlocks } from "../src/scene/camera.js";
+import { CAMERA_LIMITS, cameraPose, cameraStep, framingFromBlocks, liveSubjectBounds, pathPose, projectBounds } from "../src/scene/camera.js";
+import { planWithRules } from "../src/planner/rules.js";
 import { placement } from "../src/scene/anim.js";
 import { groupCues, renderAss, subtitleInsets } from "../src/audio/subtitles.js";
 import { isGlyphPixel } from "../src/eval/media.js";
@@ -145,6 +146,46 @@ test("reveal camera moves smoothly inward", () => {
   }
   const endD = Math.hypot(prev.px - prev.tx, prev.py - prev.ty, prev.pz - prev.tz);
   assert.ok(endD < startD);
+});
+
+test("a walk camera follows, closes in, and does not jump", () => {
+  const board = planWithRules("旁边有什么声音，听一听就行。也许是车开过去，也许是有人在说话。眼前要是有阳光，有大树，有花草，看一眼。阴天也能走，不一定非要天气很好才出门。早上走也行，晚上走也行，饭后走走也行。");
+  const shot = board.shots[0];
+  const path = shot.camera?.path ?? [];
+  assert.ok(path.some((beat) => beat.move === "close" && beat.subject === "knee"));
+  assert.ok(path.some((beat) => beat.move === "close" && beat.subject === "sitter"));
+  const blocks = expandScene(shot.scene, "lego", board.theme ?? "paper", board.seed ?? 1).blocks;
+  const dur = shot.durationHint ?? 8;
+  const aspect = 1080 / 1920;
+  const wide = pathPose(blocks, path, 0, dur, aspect, "hold", shot.scene.beats);
+  const kneeBeat = path.find((beat) => beat.subject === "knee");
+  assert.ok(kneeBeat);
+  const tight = pathPose(blocks, path, kneeBeat.at * dur, dur, aspect, "hold", shot.scene.beats);
+  const wideD = Math.hypot(wide.px - wide.tx, wide.py - wide.ty, wide.pz - wide.tz);
+  const tightD = Math.hypot(tight.px - tight.tx, tight.py - tight.ty, tight.pz - tight.tz);
+  assert.ok(tightD < wideD * 0.45, `close ${tightD} vs wide ${wideD}`);
+  let prev = pathPose(blocks, path, 0, dur, aspect, "hold", shot.scene.beats);
+  let maxMove = 0;
+  const frames = Math.round(dur * 30);
+  for (let i = 1; i <= frames; i++) {
+    const pose = pathPose(blocks, path, (dur * i) / frames, dur, aspect, "hold", shot.scene.beats);
+    const step = cameraStep(prev, pose);
+    maxMove = Math.max(maxMove, step.move);
+    assert.ok(step.move <= CAMERA_LIMITS.stepStuds, `step ${step.move}`);
+    assert.ok(step.turn <= CAMERA_LIMITS.turnRad, `turn ${step.turn}`);
+    prev = pose;
+  }
+  assert.ok(maxMove > 0.05, "camera should actually move");
+  const follow = path.find((beat) => beat.move === "follow" && beat.subject === "walker");
+  assert.ok(follow);
+  const early = liveSubjectBounds(blocks, "walker", follow.at * dur * 0.5, dur, "hold", shot.scene.beats);
+  const late = liveSubjectBounds(blocks, "walker", Math.min(0.8, follow.at + 0.25) * dur, dur, "hold", shot.scene.beats);
+  assert.ok(Math.hypot(late.cx - early.cx, late.cz - early.cz) > 0.4, "walker should move while followed");
+  const box = liveSubjectBounds(blocks, "knee", kneeBeat.at * dur, dur, "hold", shot.scene.beats);
+  const view = projectBounds(tight, box, aspect);
+  const bottom = (view.minY + 1) / 2;
+  assert.ok(view.height >= CAMERA_LIMITS.closeFraction, `knee height ${view.height}`);
+  assert.ok(bottom >= CAMERA_LIMITS.subtitleBand, `knee bottom ${bottom}`);
 });
 
 test("a lit baseplate is not counted as a subtitle glyph", () => {

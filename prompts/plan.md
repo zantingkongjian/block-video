@@ -6,7 +6,7 @@
 - style 只能是 lego 或 voxel；theme 只能是 ink、paper、dusk、studio、morning、overcast。竖屏 aspect=portrait。
 - 每镜 scene.props 用这些 kind：ground、house、tower、tree、character、text、platform、path、water、hill、vehicle、flora、seat。
 - at 是 [x, z]，单位是一块砖。主体放在原点附近，彼此不要叠在同一个点上。
-- camera.move 只能是 dolly-in、dolly-out、orbit、crane、static、reveal。动作要小。reveal 是一次慢推。
+- camera.move 只能是 dolly-in、dolly-out、orbit、crane、static、reveal。动作要小。reveal 是一次慢推。也可以写 camera.path：按时间比例 at 排列 establish、follow、close、glance，subject 用 scene、walker、sitter、car、tree、flora、grove、house、tower、lamp、knee、podium。路径要连续，不要硬切。
 - scene.animation 只能是 build、hold、collapse、explode、play。第一镜用 build 或 play，其余多用 hold。户外的一镜走路用 hold。
 - play 是同一场景里的搭积木、走路、灭一盏灯。角色要离开墙，树不要插进屋顶。走路至少跨 3 颗凸点。可选 beats 和 character.to。
 - 可选 scene.light：早上 morning、白天 paper、阴天 overcast、晚上 dusk。只写一个就不动，写多个就按这个顺序在这一镜里慢慢过渡。

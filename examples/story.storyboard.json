@@ -11,20 +11,97 @@
     {
       "say": "天黑了。砖一块一块落下，小屋亮了起来。他走到门口停下。最后，只灭了这一盏。",
       "durationHint": 8.4,
-      "camera": { "move": "reveal", "orbitDeg": 10 },
+      "camera": {
+        "move": "reveal",
+        "orbitDeg": 8,
+        "path": [
+          {
+            "at": 0,
+            "move": "establish",
+            "subject": "scene"
+          },
+          {
+            "at": 0.16,
+            "move": "glance",
+            "subject": "house"
+          },
+          {
+            "at": 0.39,
+            "move": "follow",
+            "subject": "walker"
+          },
+          {
+            "at": 0.63,
+            "move": "close",
+            "subject": "walker"
+          },
+          {
+            "at": 0.86,
+            "move": "close",
+            "subject": "lamp"
+          },
+          {
+            "at": 1,
+            "move": "establish",
+            "subject": "scene",
+            "tightness": 1.06
+          }
+        ]
+      },
       "scene": {
         "animation": "play",
         "beats": {
-          "build": [0.05, 0.34],
-          "walk": [0.4, 0.72],
-          "lightsOn": [0.3, 0.4],
-          "lightsOut": [0.78, 0.9]
+          "build": [
+            0.05,
+            0.34
+          ],
+          "walk": [
+            0.4,
+            0.72
+          ],
+          "lightsOn": [
+            0.3,
+            0.4
+          ],
+          "lightsOut": [
+            0.78,
+            0.9
+          ]
         },
         "props": [
-          { "kind": "ground", "asset": "baseplate", "size": 1.35 },
-          { "kind": "house", "asset": "cottage", "at": [0, 0] },
-          { "kind": "tree", "asset": "oak", "at": [8, -1] },
-          { "kind": "character", "asset": "minifig", "at": [-5, 5.05], "to": [-0.5, 4.95] }
+          {
+            "kind": "ground",
+            "asset": "baseplate",
+            "size": 1.35
+          },
+          {
+            "kind": "house",
+            "asset": "cottage",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "tree",
+            "asset": "oak",
+            "at": [
+              8,
+              -1
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "minifig",
+            "at": [
+              -5,
+              5.05
+            ],
+            "to": [
+              -0.5,
+              4.95
+            ]
+          }
         ]
       }
     }

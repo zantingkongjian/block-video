@@ -98,6 +98,10 @@ test("open-walk keywords are generic and a built scene stays sentence by sentenc
   const built = planWithRules(city);
   assert.ok(built.shots.length >= 3);
   assert.equal(built.shots[0].scene.animation, "build");
+  for (const shot of built.shots) {
+    assert.ok((shot.camera?.path?.length ?? 0) >= 3);
+    assert.ok(shot.camera?.path?.some((beat) => beat.move === "close" || beat.move === "glance"));
+  }
 });
 
 test("sky blend and a passing car are pure functions of time", () => {

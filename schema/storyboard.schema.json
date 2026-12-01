@@ -61,7 +61,29 @@
           "minimum": 0.7,
           "maximum": 1.4,
           "description": "Distance multiplier at the end of a dolly. 0.92 is a gentle push-in."
+        },
+        "path": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Eased camera beats. The renderer blends them. No hard cuts.",
+          "items": { "$ref": "#/$defs/cameraBeat" }
         }
+      }
+    },
+    "cameraBeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "move"],
+      "properties": {
+        "at": { "type": "number", "minimum": 0, "maximum": 1 },
+        "move": { "enum": ["establish", "follow", "close", "glance"] },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[a-z]+$"
+        },
+        "tightness": { "type": "number", "minimum": 0.4, "maximum": 1.6 }
       }
     },
     "scene": {

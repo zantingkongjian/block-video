@@ -73,6 +73,43 @@ function rest(block: Block): Placement {
  * Brick pose at time t. Depends only on the block, the clock, and the shot
  * duration, so any frame can be rendered on its own.
  */
+/** Fraction of the shot during which a vehicle with a goal drives from root to goal. */
+export const VEHICLE_PASS = { start: 0.2, end: 0.48 };
+
+export function vehicleProgress(t: number, duration: number): number {
+  const span = Math.max(0.05, VEHICLE_PASS.end - VEHICLE_PASS.start);
+  const u = (t / Math.max(duration, 0.001) - VEHICLE_PASS.start) / span;
+  return smoothstep(u);
+}
+
+/** Walk window as a fraction of the shot. Play uses beats; other modes use the fixed gait. */
+export function walkWindow(mode: Animation, beats?: Beats | ResolvedBeats): [number, number] {
+  if (mode === "play") {
+    const resolved = resolveBeats(beats);
+    return [resolved.walk0, resolved.walk1];
+  }
+  return [0.12, 0.88];
+}
+
+/**
+ * Where the sun sits. A single theme keeps the original lamp position.
+ * A multi-stop sky eases the sun from a high morning toward a lower evening.
+ */
+export function sunPose(t: number, duration: number, sweeping: boolean): { x: number; y: number; z: number } {
+  if (!sweeping) return { x: 16, y: 24, z: 12 };
+  const u = clamp(t / Math.max(duration, 0.001), 0, 1);
+  return { x: 12 + u * 10, y: 26 - u * 12, z: 14 - u * 8 };
+}
+
+/** Index into a list of sky stops. One stop never moves. */
+export function skyBlend(count: number, t: number, duration: number): { index: number; next: number; blend: number } {
+  if (count <= 1) return { index: 0, next: 0, blend: 0 };
+  const u = clamp(t / Math.max(duration, 0.001), 0, 1);
+  const scaled = u * (count - 1);
+  const index = Math.min(count - 2, Math.floor(scaled));
+  return { index, next: index + 1, blend: smoothstep(scaled - index) };
+}
+
 export function placement(
   block: Block,
   count: number,
@@ -82,6 +119,7 @@ export function placement(
   center: { x: number; z: number },
   beats?: Beats | ResolvedBeats,
 ): Placement {
+  if (block.tag === "vehicle") return vehiclePlacement(block, t, duration);
   if (mode === "hold") {
     if (block.tag === "character") return characterPlacement(block, t, duration, mode, beats);
     return rest(block);
@@ -140,6 +178,28 @@ function drop(block: Block, t: number, start: number): Placement {
   return { x: block.x, y: block.y + (1 - e) * 2.6, z: block.z, visible: true, rx: 0, ry: 0, rz: 0, joint: 0 };
 }
 
+function vehiclePlacement(block: Block, t: number, duration: number): Placement {
+  const x0 = block.rootX ?? block.x;
+  const z0 = block.rootZ ?? block.z;
+  const x1 = block.goalX ?? x0;
+  const z1 = block.goalZ ?? z0;
+  const u = vehicleProgress(t, duration);
+  const lx = block.localX ?? 0;
+  const lz = block.localZ ?? 0;
+  const travelled = Math.hypot(x1 - x0, z1 - z0) * u;
+  const spin = block.rig === "wheel" ? -travelled / 0.24 : 0;
+  return {
+    x: x0 + (x1 - x0) * u + lx,
+    y: block.y,
+    z: z0 + (z1 - z0) * u + lz,
+    visible: true,
+    rx: 0,
+    ry: 0,
+    rz: spin,
+    joint: 0,
+  };
+}
+
 function characterPlacement(block: Block, t: number, duration: number, mode: Animation, beats?: Beats | ResolvedBeats): Placement {
   const rootX = block.rootX ?? block.x;
   const rootZ = block.rootZ ?? block.z;
@@ -149,9 +209,9 @@ function characterPlacement(block: Block, t: number, duration: number, mode: Ani
   const dz = goalZ - rootZ;
   const dist = Math.hypot(dx, dz);
   const facing = dist > 0.08 ? Math.atan2(dx, dz) : 0;
-  const resolved = resolveBeats(beats);
-  const w0 = (mode === "play" ? resolved.walk0 : 0.12) * duration;
-  const w1 = (mode === "play" ? resolved.walk1 : 0.88) * duration;
+  const [w0f, w1f] = walkWindow(mode, beats);
+  const w0 = w0f * duration;
+  const w1 = w1f * duration;
   const raw = dist > 0.08 ? clamp((t - w0) / Math.max(0.2, w1 - w0), 0, 1) : 0;
   const gait = sampleGait(dist, raw);
   const wx = rootX + dx * gait.progress;

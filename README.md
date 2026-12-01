@@ -63,7 +63,7 @@ node dist/cli.js still  <storyboard.json> --at 2.5 -o frame.jpg
 | 参数 | 作用 |
 | --- | --- |
 | `--style lego\|voxel` | 覆盖分镜里的风格 |
-| `--theme ink\|paper\|dusk\|studio` | 一套固定配色：夜、纸、黄昏、棚拍 |
+| `--theme ink\|paper\|dusk\|studio\|morning\|overcast` | 一套固定配色：夜、纸、黄昏、棚拍、早上、阴天 |
 | `--quality draft\|standard\|high` | draft 无阴影，给测试；standard 是圆角积木 + 软阴影；high 额外开环境反射，软件渲染下会慢一截 |
 | `--no-tts` | 不联网。镜长用 `durationHint`，字幕按字数均分 |
 | `--audio file.wav` | 用你自己的音轨，仍生成字幕 |
@@ -92,7 +92,7 @@ node dist/cli.js render script.txt -o out.mp4 --planner llm
 
 两条输入，同一种输出。
 
-**纯文本。** 规则分镜从素材库里挑件，写成 storyboard。三句以内、并且写了「走 / 停下」时，合成一条连续的 `play`，不再切成互不相干的镜头。
+**纯文本。** 规则分镜从素材库里挑件，写成 storyboard。三句以内、并且写了「走 / 停下」时，合成一条连续的 `play`。四到八句的户外走路、文案里没有房子或城市时，收成一镜 `hold`：人沿更长的小路走，车、花草、长椅、另一个人按关键词出现，天空按早上、白天、阴天、晚上慢慢过渡。提到房子、城市或灯的长文案仍按句切。
 
 ```bash
 node dist/cli.js plan examples/dusk.txt -o examples/dusk.storyboard.json
@@ -100,6 +100,13 @@ node dist/cli.js render examples/dusk.txt -o examples/sample/dusk.mp4 --crf 18
 ```
 
 `examples/dusk.txt` 用的是塔、路、树和方块人，不是夜里那间小屋。成片在 [examples/sample/dusk.mp4](examples/sample/dusk.mp4)（7.4 秒，约 3.5 MB）。这台机器上渲了 92 秒，评估通过，规则分镜 token 为 0。
+
+同一条命令也可以吃一段更长的口播。`examples/zanting-walk.txt` 是五句户外走路。改规划器之前，规则分镜把它切成五镜夜景展台（[examples/sample/zanting-walk.baseline.mp4](examples/sample/zanting-walk.baseline.mp4)，21.1 秒，约 7.0 MB，墙钟 259 秒，评估 21 项通过）。现在收成一镜：人沿小路走 5.55 凸点，旁边有车、大树、花草、长椅和另一个人，天空从早上过渡到阴天再落到晚上。成片是 [examples/sample/zanting-walk.mp4](examples/sample/zanting-walk.mp4)（19.5 秒，约 9.4 MB，1080×1920，30fps，H.264 `yuv420p` bt709）。这台机器上渲了 211 秒，评估 23 项通过。口播一个字没改。改规划器之前，这段文案的可选 LLM 估计是 prompt 630、completion 481。
+
+```bash
+node dist/cli.js render examples/zanting-walk.txt -o examples/sample/zanting-walk.mp4 --crf 18
+node dist/cli.js tokens examples/zanting-walk.txt
+```
 
 **分镜 JSON。** 渲染器只读 JSON，这是精确路径。夜里的样本：
 
@@ -115,7 +122,9 @@ node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.
 | --- | --- | --- | --- |
 | `examples/dusk.txt` 规则分镜（实际成片） | 0 | 0 | 0 |
 | `examples/story.storyboard.json` | 0 | 0 | 0 |
-| 同一段 dusk 文案如果走可选 LLM | 555 | 264 | 819 |
+| 同一段 dusk 文案如果走可选 LLM | 711 | 264 | 975 |
+| `examples/zanting-walk.txt` 规则分镜（实际成片） | 0 | 0 | 0 |
+| 同一段走路文案如果走可选 LLM | 786 | 419 | 1205 |
 
 LLM 的 completion 是规则分镜写出的那份 JSON 的 token 数，一份能通过 schema 的完成内容，不是在线账单。空白会再多几个。只有设置了 `BLOCK_VIDEO_LLM_*` 并用 `--planner llm` 时，报告里的数字才来自接口的 `usage`。不设 key 就能出片。
 
@@ -127,13 +136,15 @@ LLM 的 completion 是规则分镜写出的那份 JSON 的 token 数，一份能
 | --- | --- |
 | `baseplate` | 底板，开场就在 |
 | `cottage` | 小屋，右前窗可灭 |
-| `oak` | 树，树冠只伸出一颗凸点 |
-| `minifig` | 方块人 |
+| `oak` / `broad-oak` | 树，和大树。树冠分别伸出一颗、两颗凸点 |
+| `minifig` | 方块人。同一镜可以放两个，`color` 改上衣 |
 | `tower-keep` | 塔，一扇常亮窗 |
-| `lane` | 沿 +z 的小路 |
+| `lane` | 沿 +z 的小路。`size` 把默认 6 凸点按比例拉长 |
+| `hatch` | 小车。`at` 到 `to` 在这一镜里开过去，轮子跟着转 |
+| `blossom` / `bench` | 一小片花草，一张矮长椅 |
 | `pond` / `knoll` / `podium` | 水、小山、展台 |
 
-动作：`idle` 待机，`walk` 走路（支撑脚在一步内落点不动），`stop` 收脚停下，`course-build` 墙按两颗一组、屋顶按层从左往右落，`window-on` / `window-fade` 窗灯亮灭，`camera-reveal` 慢推。
+动作：`idle` 待机，`walk` 走路（支撑脚在一步内落点不动），`stop` 收脚停下，`course-build` 墙按两颗一组、屋顶按层从左往右落，`window-on` / `window-fade` 窗灯亮灭，`camera-reveal` 慢推。`scene.light` 有多项时，天空在这一镜里按顺序混合，太阳从高处慢慢落低。主题多了 `morning` 和 `overcast`。
 
 加一件：在 `ASSETS` 加一行，如果形状和现有小屋 / 树 / 人不同，再在同文件加一份 recipe，并在 `houseRecipe` / `treeRecipe` / `figureRecipe` 里登记。加一个动作：在 `ANIMATIONS` 加一行，把参数接到 `src/library/gait.ts` 或 `src/scene/anim.ts` 里已有的纯函数上。`node dist/cli.js library` 会把当前目录打出来。
 
@@ -218,6 +229,7 @@ node dist/cli.js eval examples/story.storyboard.json --video examples/sample/sto
 | `text` | 把 `text`（最多 8 字）光栅成方块 |
 | `platform` | 展台，上面一块「相机」 |
 | `path` / `water` / `hill` | 路、水面、小山 |
+| `vehicle` / `flora` / `seat` | 车、花草、长椅 |
 
 规则分镜（`src/planner/rules.ts`）按句切开口播，再用关键词选道具：城、灯、屋、树、人、路、水、山、产品。第一镜 `build`，其余多半 `hold`。这是确定性的兜底，不是文案导演。阿拉伯数字配合「一件 / 一个」会放一块数字方块。
 
@@ -281,7 +293,8 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 - 1080×1920 在 CPU 上大约 2–4 帧/秒。9.7 秒成片大约两分钟。`--quality draft` 或减小分辨率会快很多。
 - `high` 才开环境贴图，headless 下明显更慢。全屏 SSAO 仍然不开。
 - 走路时支撑脚在一步之内落点不动。腿是一整块直砖，没有膝关节，摆动的那只脚会贴地掠过。
-- 规则分镜超过三句，或句子里没有「走 / 停下」，仍按句切成多镜。短句里没有「屋 / 树 / 人」时会放一个展台。
+- 户外走路的天空按 `scene.light` 混合，积木颜色不跟着改。小车是几块砖，轮子转，不会转弯。另一个人站在长椅旁边，没有坐下，也没有张嘴。
+- 文案里有房子、城市或灯时，超过三句仍按句切。没有「走 / 停下」、也没有这些建筑时，短句仍可能落到展台。
 - `play` 的 `beats` 是这一镜时长的比例。样本是按默认语音 `zh-CN-YunxiNeural` 对过口播的；换声音以后，画面节拍还会按比例走，不一定再卡在同一个字上。
 - 中文词边界有时是词、有时是字，字幕行会按 14 字再切。
 - 程序化 LDraw 只覆盖常见砖和板，而且原点约定不同于官方零件。完整库是可选路径。
@@ -292,7 +305,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 
 `block-video` turns a short script into a vertical MP4. Scenes are procedural Lego-style bricks or original voxel blocks, rendered with three.js in headless Chromium. Frames are a pure function of time. Voice (optional Edge neural TTS), burned-in Chinese subtitles, and a tiny synthesized bed are mixed with ffmpeg.
 
-No API key is required. Props and motions come from `src/library/catalog.ts`. The default planner maps Chinese keywords onto that catalog and spends 0 tokens. A short script that contains a walk (`examples/dusk.txt`) becomes one `play` shot. An OpenAI-compatible endpoint is optional. For that script, cl100k_base measures the planner prompt at 555 tokens and a valid storyboard completion at 264 tokens. A live call records API `usage` instead, and is not required.
+No API key is required. Props and motions come from `src/library/catalog.ts`. The default planner maps Chinese keywords onto that catalog and spends 0 tokens. A short script that contains a walk (`examples/dusk.txt`) becomes one `play` shot. A longer outdoor walk with no building in the copy (`examples/zanting-walk.txt`) becomes one `hold` shot. An OpenAI-compatible endpoint is optional. For the dusk script, cl100k_base measures the planner prompt at 711 tokens and a valid storyboard completion at 264 tokens. The walk script measures 786 and 419. A live call records API `usage` instead, and is not required. A live call records API `usage` instead, and is not required.
 
 ```bash
 npm install && npm run build && npx playwright install chromium

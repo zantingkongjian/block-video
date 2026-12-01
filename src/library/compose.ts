@@ -1,5 +1,5 @@
-import type { Beats, CameraMove, Prop, SceneSpec, Style, ThemeName } from "../types.js";
-import { PLAY_BEATS, ROUTES, assetById } from "./catalog.js";
+import type { Beats, CameraMove, Prop, Style, ThemeName } from "../types.js";
+import { OPEN_WALK, PLAY_BEATS, ROUTES, assetById } from "./catalog.js";
 
 export interface Arc {
   props: Prop[];
@@ -95,4 +95,69 @@ export function composeArc(text: string): Arc {
 
 export function isShortWalk(text: string, sentences: number): boolean {
   return sentences <= 3 && sentences >= 1 && /走|停下/.test(text);
+}
+
+/**
+ * A longer walk that does not ask for a building. Those stay on the
+ * sentence-by-sentence planner so a city or a house is not replaced by a lane.
+ */
+export function isOpenWalk(text: string, sentences: number): boolean {
+  if (sentences < 4 || sentences > 8) return false;
+  if (!/走/.test(text)) return false;
+  if (/屋|房|家|城|塔|灯|产品|发布|新品|塌|炸|崩/.test(text)) return false;
+  return true;
+}
+
+export interface Stroll {
+  props: Prop[];
+  theme: ThemeName;
+  light: ThemeName[];
+  camera: { move: CameraMove; orbitDeg: number };
+  style?: Style;
+}
+
+/** Time-of-day stops in day order. Mentioning only one of them holds that sky. */
+export function strollLight(text: string): { theme: ThemeName; light: ThemeName[] } {
+  const stops: ThemeName[] = [];
+  if (/早上|清晨|晨光/.test(text)) stops.push("morning");
+  if (/阳光|太阳|晴天|出太阳/.test(text)) stops.push("paper");
+  if (/阴天|多云|天阴/.test(text)) stops.push("overcast");
+  if (/晚上|黄昏|傍晚|日落/.test(text)) stops.push("dusk");
+  if (/夜里|深夜|夜晚/.test(text) && !/晚上/.test(text)) stops.push("ink");
+  const light = stops.filter((stop, index) => stops.indexOf(stop) === index);
+  if (!light.length) light.push("paper");
+  let theme: ThemeName = "paper";
+  if (!light.includes("paper") && !light.includes("morning")) theme = light[0];
+  return { theme, light };
+}
+
+/**
+ * One continuous outdoor walk. Keywords anywhere in the text pick library
+ * pieces. The walker is always there. Nothing is built to order for one script.
+ */
+export function composeStroll(text: string): Stroll {
+  const { theme, light } = strollLight(text);
+  const props: Prop[] = [placed("baseplate", undefined, { size: OPEN_WALK.plate })];
+  props.push(placed("lane", OPEN_WALK.lane.at, { size: OPEN_WALK.lane.size }));
+  if (has(text, /大树|古树/)) props.push(placed("broad-oak", OPEN_WALK.tree));
+  else if (has(text, /树|林|森/)) props.push(placed("oak", OPEN_WALK.tree));
+  if (has(text, /花|草/)) {
+    for (const at of OPEN_WALK.flowers) props.push(placed("blossom", at));
+  }
+  if (has(text, /凳|椅|长椅|坐下|休息|饭后/)) props.push(placed("bench", OPEN_WALK.bench));
+  props.push(placed("minifig", OPEN_WALK.walker.at, { to: OPEN_WALK.walker.to }));
+  if (has(text, /说话|聊天|交谈|有人|别人|朋友/)) {
+    props.push(placed("minifig", OPEN_WALK.listener.at, { color: OPEN_WALK.listener.shirt }));
+  }
+  if (has(text, /车|汽车|开车/)) props.push(placed("hatch", OPEN_WALK.car.at, { to: OPEN_WALK.car.to }));
+  if (has(text, /水|海|河|湖/)) props.push(placed("pond", [5.2, -2.2]));
+  if (has(text, /山/)) props.push(placed("knoll", [-6, -2]));
+  const style: Style | undefined = has(text, /像素|体素|方块世界|沙盒/) ? "voxel" : undefined;
+  return {
+    props,
+    theme,
+    light,
+    camera: { move: "reveal", orbitDeg: 8 },
+    style,
+  };
 }

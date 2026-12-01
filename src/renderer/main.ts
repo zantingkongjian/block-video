@@ -6,7 +6,7 @@ import { LDrawLoader } from "three/examples/jsm/loaders/LDrawLoader.js";
 import { expandScene, orderBlocks } from "../scene/expand.js";
 import { themeByName } from "../scene/palette.js";
 import { cameraPose, framingFromBlocks, type Framing } from "../scene/camera.js";
-import { lightLevels, placement, resolveBeats, type ResolvedBeats } from "../scene/anim.js";
+import { lightLevels, placement, resolveBeats, skyBlend, sunPose, type ResolvedBeats } from "../scene/anim.js";
 import type { Animation, Block, CameraMove, Palette, Quality, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 
 export interface RenderPayload {
@@ -56,6 +56,7 @@ class Engine {
   private spin = new THREE.Matrix4();
   private yawM = new THREE.Matrix4();
   private pitchM = new THREE.Matrix4();
+  private rollM = new THREE.Matrix4();
   private translateM = new THREE.Matrix4();
   private pivotM = new THREE.Matrix4();
   private scaleM = new THREE.Matrix4();
@@ -64,6 +65,10 @@ class Engine {
   private parent = new THREE.Matrix4();
   private studWorld = new THREE.Matrix4();
   private ready = false;
+  private sunLight: THREE.DirectionalLight | null = null;
+  private hemi: THREE.HemisphereLight | null = null;
+  private skyTex: THREE.CanvasTexture | null = null;
+  private lightStops: ThemeName[] = [];
 
   async init(payload: RenderPayload): Promise<void> {
     this.palette = themeByName(payload.theme);
@@ -105,14 +110,18 @@ class Engine {
     this.scene.background = new THREE.Color(this.palette.fog);
     this.camera = new THREE.PerspectiveCamera(32, payload.width / payload.height, 0.1, 400);
 
+    this.lightStops = payload.scene.light?.length ? [...payload.scene.light] : [payload.theme];
+    this.skyTex = skyTexture(this.palette.skyTop, this.palette.skyBottom);
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(220, 28, 18),
-      new THREE.MeshBasicMaterial({ map: skyTexture(this.palette.skyTop, this.palette.skyBottom), side: THREE.BackSide, depthWrite: false, fog: false }),
+      new THREE.MeshBasicMaterial({ map: this.skyTex, side: THREE.BackSide, depthWrite: false, fog: false }),
     );
     this.scene.add(sky);
 
-    this.scene.add(new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.62));
+    this.hemi = new THREE.HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 0.62);
+    this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(this.palette.sun, this.palette.sunIntensity);
+    this.sunLight = sun;
     sun.position.set(16, 24, 12);
     sun.castShadow = shadows;
     const map = payload.quality === "draft" ? 256 : 1024;
@@ -188,6 +197,7 @@ class Engine {
     this.camera.updateProjectionMatrix();
     this.poseBlocks(t, duration);
     this.poseLDraw(t, duration);
+    this.applySky(t, duration);
     const lights = lightLevels(this.animation, t, duration, this.beats);
     for (const entry of this.keepMats) {
       entry.mat.emissiveIntensity = lights.keep;
@@ -219,7 +229,8 @@ class Engine {
         this.translateM.makeTranslation(p.x, y + joint, p.z);
         this.yawM.makeRotationY(p.ry || 0);
         this.pitchM.makeRotationX(p.rx || 0);
-        this.spin.multiplyMatrices(this.yawM, this.pitchM);
+        this.rollM.makeRotationZ(p.rz || 0);
+        this.spin.multiplyMatrices(this.yawM, this.pitchM).multiply(this.rollM);
         this.pivotM.makeTranslation(0, -joint, 0);
         this.scaleM.makeScale(scale, scale, scale);
         this.dummy.matrix.identity();
@@ -244,6 +255,36 @@ class Engine {
     for (const item of this.items) touched.add(item.mesh);
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
     if (this.studMesh) this.studMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private applySky(t: number, duration: number): void {
+    if (this.lightStops.length <= 1 || !this.sunLight || !this.hemi || !this.skyTex) return;
+    const sample = skyBlend(this.lightStops.length, t, duration);
+    const a = themeByName(this.lightStops[sample.index]);
+    const b = themeByName(this.lightStops[sample.next]);
+    const k = sample.blend;
+    const fog = mixHex(a.fog, b.fog, k);
+    const top = mixHex(a.skyTop, b.skyTop, k);
+    const bottom = mixHex(a.skyBottom, b.skyBottom, k);
+    (this.scene.background as THREE.Color).set(fog);
+    if (this.scene.fog) (this.scene.fog as THREE.Fog).color.set(fog);
+    this.hemi.color.set(mixHex(a.hemiSky, b.hemiSky, k));
+    this.hemi.groundColor.set(mixHex(a.hemiGround, b.hemiGround, k));
+    this.sunLight.color.set(mixHex(a.sun, b.sun, k));
+    this.sunLight.intensity = a.sunIntensity + (b.sunIntensity - a.sunIntensity) * k;
+    const pose = sunPose(t, duration, true);
+    this.sunLight.position.set(pose.x, pose.y, pose.z);
+    const canvas = this.skyTex.image as HTMLCanvasElement;
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    const grd = g.createLinearGradient(0, 0, 0, canvas.height);
+    grd.addColorStop(0, top);
+    grd.addColorStop(0.46, bottom);
+    grd.addColorStop(0.74, mixHex(bottom, "#d7e4f4", 0.2));
+    grd.addColorStop(1, bottom);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    this.skyTex.needsUpdate = true;
   }
 
   private poseLDraw(t: number, duration: number): void {

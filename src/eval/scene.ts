@@ -1,5 +1,5 @@
 import { expandScene } from "../scene/expand.js";
-import { lightLevels, placement, resolveBeats } from "../scene/anim.js";
+import { lightLevels, placement, resolveBeats, walkWindow } from "../scene/anim.js";
 import { stanceFootDrift } from "../library/gait.js";
 import type { Block, Storyboard } from "../types.js";
 import { THRESHOLDS } from "./thresholds.js";
@@ -101,8 +101,9 @@ export function evaluateScene(board: Storyboard): Check[] {
           `支撑脚在一步内的漂移 ${drift.toFixed(4)} 凸点，上限 ${THRESHOLDS.footDriftStuds}`,
           { value: Number(drift.toFixed(4)) },
         ));
-        const early = placement(body, 1, beats.walk0 * dur, dur, mode, { x: 0, z: 0 }, beats);
-        const late = placement(body, 1, beats.walk1 * dur, dur, mode, { x: 0, z: 0 }, beats);
+        const [w0, w1] = walkWindow(mode, beats);
+        const early = placement(body, 1, w0 * dur, dur, mode, { x: 0, z: 0 }, beats);
+        const late = placement(body, 1, w1 * dur, dur, mode, { x: 0, z: 0 }, beats);
         const moved = Math.hypot(late.x - early.x, late.z - early.z);
         checks.push(check(
           `shot${index}.walk-happens`,

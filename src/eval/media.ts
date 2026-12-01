@@ -169,6 +169,14 @@ export function judgeFrames(
   return out;
 }
 
+/**
+ * A burned-in glyph stays near white. A lit baseplate is bright too, but warm,
+ * so a plain luminance test treats the ground as a caption.
+ */
+export function isGlyphPixel(r: number, g: number, b: number): boolean {
+  return r >= 186 && g >= 186 && b >= 186 && Math.max(r, g, b) - Math.min(r, g, b) < 24;
+}
+
 /** gap is pixels above the bottom; height is the frame height. Returns null when the row is not text. */
 export function gapFromRow(rowFromTop: number | null, height: number): number | null {
   if (rowFromTop === null) return null;
@@ -202,6 +210,50 @@ export async function readLoudness(file: string): Promise<{ integrated: number |
   const integrated = loud.length ? Number(loud[loud.length - 1][1]) : null;
   const peak = peaks.length ? Number(peaks[peaks.length - 1][1]) : null;
   return { integrated, peak };
+}
+
+/**
+ * Subtitle rows at a finer scale than the luma pass. Area-scaling a 1080p frame
+ * down to a sixth mixes white glyphs into a bright plate, so the coarse pass
+ * cannot tell them apart.
+ */
+export async function readSubtitleGaps(
+  file: string,
+  sampleW: number,
+  sampleH: number,
+  fullH: number,
+): Promise<Array<number | null>> {
+  const { stdout } = await runFfmpeg([
+    "-i", file,
+    "-vf", `scale=${sampleW}:${sampleH}:flags=area,format=rgb24`,
+    "-f", "rawvideo",
+    "pipe:1",
+  ]);
+  const stride = sampleW * sampleH * 3;
+  if (stdout.length < stride) return [];
+  const frames = Math.floor(stdout.length / stride);
+  const textTop = Math.floor(sampleH * 0.68);
+  const x0 = Math.floor(sampleW * 0.18);
+  const x1 = Math.floor(sampleW * 0.82);
+  const scale = fullH / sampleH;
+  const gaps: Array<number | null> = [];
+  for (let f = 0; f < frames; f++) {
+    const base = f * stride;
+    let lowest: number | null = null;
+    for (let y = sampleH - 1; y >= textTop; y--) {
+      let hits = 0;
+      for (let x = x0; x < x1; x++) {
+        const i = base + (y * sampleW + x) * 3;
+        if (isGlyphPixel(stdout[i], stdout[i + 1], stdout[i + 2])) hits += 1;
+      }
+      if (hits >= 5) {
+        lowest = y;
+        break;
+      }
+    }
+    gaps.push(lowest === null ? null : Math.round((sampleH - 1 - lowest) * scale));
+  }
+  return gaps;
 }
 
 export async function readFrames(

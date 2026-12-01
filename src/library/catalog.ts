@@ -68,6 +68,10 @@ export const ASSETS: AssetInfo[] = [
   { id: "pond", kind: "water", label: "水面", summary: "一小片水面。", keywords: ["水", "海", "河", "湖"], at: [6, -2] },
   { id: "knoll", kind: "hill", label: "小山", summary: "几层板叠成的小山。", keywords: ["山"], at: [-4, -2] },
   { id: "podium", kind: "platform", label: "展台", summary: "棚拍展台，上面一块相机。", keywords: ["产品", "相机", "发布", "新品", "方寸"], at: [0, 0] },
+  { id: "broad-oak", kind: "tree", label: "大树", summary: "比橡树更大的树冠，仍只向外伸出两颗凸点。", keywords: ["大树", "古树"], at: [4.4, 1.6] },
+  { id: "hatch", kind: "vehicle", label: "小车", summary: "一辆小车。给了 to 就会在这一镜里从 at 开到 to，轮子跟着转。", keywords: ["车", "汽车", "开车"], at: [-6.4, -1.15] },
+  { id: "blossom", kind: "flora", label: "花草", summary: "一小片绿叶和花。", keywords: ["花", "草", "花草"], at: [-3.2, 2.5] },
+  { id: "bench", kind: "seat", label: "长椅", summary: "一张矮长椅，人站在旁边，不坐进椅子里。", keywords: ["凳", "椅", "长椅", "坐下", "休息", "饭后"], at: [-3.7, 4.7] },
 ];
 
 export const ANIMATIONS: AnimInfo[] = [
@@ -114,6 +118,27 @@ export const OAK: TreeRecipe = {
   ],
 };
 
+function broadCanopy(): Array<[number, number, number]> {
+  const leaves: Array<[number, number, number]> = [];
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
+      leaves.push([dx, dz, 5]);
+    }
+  }
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) leaves.push([dx, dz, 6]);
+  }
+  leaves.push([0, 0, 7]);
+  return leaves;
+}
+
+export const BROAD_OAK: TreeRecipe = {
+  id: "broad-oak",
+  trunkCourses: 5,
+  canopy: broadCanopy(),
+};
+
 export const MINIFIG: FigureRecipe = {
   id: "minifig",
   legH: 1.02,
@@ -143,6 +168,18 @@ export const ROUTES = {
   tree: { at: [0.5, 5.3] as [number, number], to: [1.5, 1.8] as [number, number] },
 };
 
+/** Default dressing for an outdoor walk that does not ask for a building. */
+export const OPEN_WALK = {
+  plate: 1.7,
+  lane: { at: [-1, -0.6] as [number, number], size: 1.55 },
+  tree: [4.35, 1.7] as [number, number],
+  flowers: [[-4.5, 1.15], [2.55, 4.7]] as Array<[number, number]>,
+  bench: [-5.15, 4.05] as [number, number],
+  listener: { at: [-3.35, 5.15] as [number, number], shirt: "#b85a3d" },
+  walker: { at: [-0.5, 6.4] as [number, number], to: [-0.5, 0.85] as [number, number] },
+  car: { at: [-8.2, 3.35] as [number, number], to: [8.2, 3.35] as [number, number] },
+};
+
 const BY_ID = new Map(ASSETS.map((asset) => [asset.id, asset]));
 const DEFAULT_ID: Partial<Record<PropKind, string>> = {
   ground: "baseplate",
@@ -154,6 +191,9 @@ const DEFAULT_ID: Partial<Record<PropKind, string>> = {
   water: "pond",
   hill: "knoll",
   platform: "podium",
+  vehicle: "hatch",
+  flora: "blossom",
+  seat: "bench",
 };
 
 export function assetById(id: string): AssetInfo | undefined {
@@ -171,6 +211,7 @@ export function houseRecipe(id?: string): HouseRecipe {
 
 export function treeRecipe(id?: string): TreeRecipe {
   if (!id || id === OAK.id) return OAK;
+  if (id === BROAD_OAK.id) return BROAD_OAK;
   throw new Error("未知树素材 " + id);
 }
 

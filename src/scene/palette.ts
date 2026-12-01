@@ -22,6 +22,9 @@ const shared = {
   stone: "#8d9298",
   plank: "#c4a574",
   sand: "#d8c39a",
+  car: "#355c7d",
+  bloom: "#e2b143",
+  petal: "#d46a7a",
 };
 
 export const themes: Record<ThemeName, Palette> = {
@@ -80,6 +83,43 @@ export const themes: Record<ThemeName, Palette> = {
       towerTop: "#5a3344",
       shirt: "#6a4060",
       leaf: "#3f5a40",
+    },
+  },
+  morning: {
+    skyTop: "#f8e4c4",
+    skyBottom: "#f3d3ae",
+    fog: "#f6e4cc",
+    ground: "#e6d5be",
+    hemiSky: "#fff4e4",
+    hemiGround: "#cbb892",
+    sun: "#ffd7a4",
+    fill: "#ffe6c4",
+    sunIntensity: 1.14,
+    exposure: 1.05,
+    colors: {
+      ...shared,
+      pad: "#f3e6d2",
+      leaf: "#5d7a45",
+      path: "#cbb892",
+    },
+  },
+  overcast: {
+    skyTop: "#c5ccd3",
+    skyBottom: "#b4bdc6",
+    fog: "#c7ced4",
+    ground: "#d4dbe0",
+    hemiSky: "#e6eef3",
+    hemiGround: "#aeb6be",
+    sun: "#f3f6f8",
+    fill: "#d5dde3",
+    sunIntensity: 0.58,
+    exposure: 1.02,
+    colors: {
+      ...shared,
+      pad: "#e4e7ea",
+      leaf: "#5d6e58",
+      path: "#c8c2b6",
+      car: "#3d5a72",
     },
   },
   studio: {

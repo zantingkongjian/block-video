@@ -73,11 +73,11 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
         z = placed.z;
         const goal = prop.to ? clearCharacter(groundXZ(prop.to).x, groundXZ(prop.to).z, houses) : undefined;
         if (style === "voxel") addCharacterVoxel(cells, x, z, C);
-        else addCharacterLego(direct, x, z, goal, C, prop.asset);
+        else addCharacterLego(direct, x, z, goal, C, prop.asset, prop.color);
         break;
       }
       case "path":
-        addPath(cells, style, x, z, C);
+        addPath(cells, style, x, z, C, prop.size);
         break;
       case "water":
         addWater(cells, style, x, z, C);
@@ -85,6 +85,18 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
       case "hill":
         if (style === "voxel") addHillVoxel(cells, x, z, C);
         else addHillLego(cells, x, z, C);
+        break;
+      case "flora":
+        if (style === "voxel") addFloraVoxel(cells, x, z);
+        else addFloraLego(cells, x, z, C);
+        break;
+      case "seat":
+        if (style === "voxel") addBenchVoxel(cells, x, z);
+        else addBenchLego(direct, x, z, C);
+        break;
+      case "vehicle":
+        if (style === "voxel") addVehicleVoxel(cells, x, z);
+        else addVehicleLego(direct, prop, C);
         break;
       case "platform":
         if (style === "voxel") addPlatformVoxel(cells, x, z, C);
@@ -402,6 +414,7 @@ function addCharacterLego(
   goal: { x: number; z: number } | undefined,
   C: ReturnType<typeof themeByName>["colors"],
   assetId?: string,
+  shirt?: string,
 ): void {
   const spec = figureRecipe(assetId);
   const legH = spec.legH;
@@ -445,11 +458,12 @@ function addCharacterLego(
   push(-spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 0, legH / 2);
   push(spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 1, legH / 2);
   const torsoY = legH + torsoH / 2;
-  push(0, torsoY, 0, spec.torsoW, torsoH, spec.torsoD, C.shirt, "body", 0, 0);
+  push(0, torsoY, 0, spec.torsoW, torsoH, spec.torsoD, shirt || C.shirt, "body", 0, 0);
+  const sleeve = shirt || C.shirt;
   const armY = legH + torsoH - 0.08 - armH / 2;
   const shoulderY = armY + armH / 2;
-  push(-0.84, armY, 0, 0.34, armH, 0.34, C.shirt, "arm", 0, armH / 2, "box");
-  push(0.84, armY, 0, 0.34, armH, 0.34, C.shirt, "arm", 1, armH / 2, "box");
+  push(-0.84, armY, 0, 0.34, armH, 0.34, sleeve, "arm", 0, armH / 2, "box");
+  push(0.84, armY, 0, 0.34, armH, 0.34, sleeve, "arm", 1, armH / 2, "box");
   const handY = armY - armH / 2 - handH / 2 + 0.04;
   const handJoint = shoulderY - handY;
   push(-0.84, handY, 0, 0.3, handH, 0.3, C.skin, "arm", 0, handJoint, "box");
@@ -476,10 +490,11 @@ function addCharacterVoxel(cells: Cell[], ox: number, oz: number, _C: ReturnType
   put(ix, 4, iz, "head");
 }
 
-function addPath(cells: Cell[], style: Style, ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+function addPath(cells: Cell[], style: Style, ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], size?: number): void {
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let i = 0; i < 6; i++) {
+  const span = Math.max(6, Math.round(6 * (size ?? 1)));
+  for (let i = 0; i < span; i++) {
     for (let dx = 0; dx <= 1; dx++) {
       if (style === "voxel") {
         cells.push({ x: ix + dx, z: iz + i, wy: 0.52, unit: "cube", color: "#fff", voxel: "sand", tag: "path" });
@@ -575,6 +590,91 @@ function addPlatformVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<t
     x: ix, z: iz + 1, wy: 1.5, unit: "cube", color: C.screen, voxel: "glass",
     emissive: C.screen, transparent: true, tag: "platform",
   });
+}
+
+function addFloraLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  const leaves: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]];
+  for (const [dx, dz] of leaves) {
+    cells.push({ x: ix + dx, z: iz + dz, wy: plateY(PH), unit: "plate", color: C.leaf, tag: "flora" });
+  }
+  const blooms: Array<[number, number, string]> = [[0, 0, C.bloom], [1, 0, C.petal], [-1, 0, C.bloom], [0, 1, C.petal]];
+  for (const [dx, dz, color] of blooms) {
+    cells.push({ x: ix + dx, z: iz + dz, wy: plateY(PH * 2), unit: "plate", color, tag: "flora" });
+  }
+}
+
+function addFloraVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  cells.push({ x: ix, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "grass", tag: "flora" });
+  cells.push({ x: ix + 1, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "cloth", tag: "flora" });
+  cells.push({ x: ix, z: iz + 1, wy: 0.5, unit: "cube", color: "#fff", voxel: "sand", tag: "flora" });
+}
+
+function addBenchLego(direct: Block[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+  const y = PH * 2 + 0.28;
+  direct.push({ x: ox, y: y + 0.16, z: oz, w: 2.4, h: 0.32, d: 0.95, color: C.plank, shape: "studded", tag: "seat", order: 0 });
+  direct.push({ x: ox - 1.15, y: y / 2, z: oz, w: 0.34, h: y, d: 0.9, color: C.stone, shape: "box", tag: "seat", order: 0 });
+  direct.push({ x: ox + 1.15, y: y / 2, z: oz, w: 0.34, h: y, d: 0.9, color: C.stone, shape: "box", tag: "seat", order: 0 });
+}
+
+function addBenchVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  for (const dx of [-1, 0, 1]) {
+    cells.push({ x: ix + dx, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "plank", tag: "seat" });
+  }
+}
+
+function addVehicleLego(direct: Block[], prop: Prop, C: ReturnType<typeof themeByName>["colors"]): void {
+  const start = groundXZ(prop.at);
+  const end = prop.to ? groundXZ(prop.to) : start;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    wheel: boolean,
+    transparent = false,
+  ) => {
+    direct.push({
+      x: (start.x + end.x) / 2 + lx,
+      y,
+      z: (start.z + end.z) / 2 + lz,
+      w, h, d,
+      color,
+      shape: wheel || transparent ? "box" : "studded",
+      tag: "vehicle",
+      order: 0,
+      rig: wheel ? "wheel" : "body",
+      rootX: start.x,
+      rootZ: start.z,
+      goalX: end.x,
+      goalZ: end.z,
+      localX: lx,
+      localZ: lz,
+      transparent,
+    });
+  };
+  push(0.15, 0.78, 0, 3.4, 0.78, 1.45, C.car, false);
+  push(-0.35, 1.42, 0, 1.55, 0.62, 1.22, C.screen, false, true);
+  for (const lx of [-1.15, 1.15]) {
+    for (const lz of [-0.58, 0.58]) push(lx, 0.3, lz, 0.52, 0.52, 0.32, "#241f1c", true);
+  }
+}
+
+function addVehicleVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  for (const dx of [-1, 0, 1]) {
+    cells.push({ x: ix + dx, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "stone", tag: "vehicle" });
+  }
+  cells.push({ x: ix, z: iz, wy: 1.5, unit: "cube", color: "#fff", voxel: "glass", tag: "vehicle" });
 }
 
 function cellsToVoxels(cells: Cell[]): Block[] {

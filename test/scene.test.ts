@@ -5,6 +5,7 @@ import { ldrawToBlocks, parseLDrawLines } from "../src/scene/ldraw.js";
 import { cameraPose, framingFromBlocks } from "../src/scene/camera.js";
 import { placement } from "../src/scene/anim.js";
 import { groupCues, renderAss, subtitleInsets } from "../src/audio/subtitles.js";
+import { isGlyphPixel } from "../src/eval/media.js";
 import type { Beats, Block } from "../src/types.js";
 
 test("lego house expands to studded bricks inside a sane bound", () => {
@@ -144,6 +145,12 @@ test("reveal camera moves smoothly inward", () => {
   }
   const endD = Math.hypot(prev.px - prev.tx, prev.py - prev.ty, prev.pz - prev.tz);
   assert.ok(endD < startD);
+});
+
+test("a lit baseplate is not counted as a subtitle glyph", () => {
+  assert.equal(isGlyphPixel(240, 240, 238), true);
+  assert.equal(isGlyphPixel(195, 190, 178), false);
+  assert.equal(isGlyphPixel(160, 160, 160), false);
 });
 
 test("portrait subtitles sit above the short-video bottom chrome", () => {

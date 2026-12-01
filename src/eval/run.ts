@@ -13,6 +13,7 @@ import {
   readFrames,
   readLoudness,
   readProbe,
+  readSubtitleGaps,
 } from "./media.js";
 import type { Check, EvalReport } from "./types.js";
 
@@ -164,6 +165,14 @@ export async function evaluate(opts: {
     const sampleW = Math.max(160, Math.round(width / 6));
     const sampleH = Math.max(160, Math.round(height / 6));
     const frames = await readFrames(opts.video, sampleW, sampleH, height);
+    if (height >= 1000) {
+      const fineW = Math.max(160, Math.round(width / 3));
+      const fineH = Math.max(160, Math.round(height / 3));
+      const gaps = await readSubtitleGaps(opts.video, fineW, fineH, height);
+      if (gaps.length === frames.length && gaps.some((gap) => gap !== null)) {
+        frames.forEach((frame, index) => { frame.textBottomGap = gaps[index]; });
+      }
+    }
     const expectCues = !meta.frames_limited && duration >= 1.2;
     checks.push(...judgeFrames(frames, fps, duration, height, expectCues));
   }

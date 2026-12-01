@@ -1,5 +1,5 @@
 export type Style = "lego" | "voxel";
-export type ThemeName = "ink" | "paper" | "dusk" | "studio";
+export type ThemeName = "ink" | "paper" | "dusk" | "studio" | "morning" | "overcast";
 export type CameraMove = "dolly-in" | "dolly-out" | "orbit" | "crane" | "static" | "reveal";
 export type Animation = "build" | "hold" | "collapse" | "explode" | "play";
 export type PropKind =
@@ -12,7 +12,10 @@ export type PropKind =
   | "platform"
   | "path"
   | "water"
-  | "hill";
+  | "hill"
+  | "vehicle"
+  | "flora"
+  | "seat";
 export type Quality = "draft" | "standard" | "high";
 
 export interface Prop {
@@ -51,6 +54,11 @@ export interface SceneSpec {
   ldraw?: string;
   /** Timing for animation "play". Omitted pairs use restrained defaults. */
   beats?: Beats;
+  /**
+   * Sky samples across the shot, in order. One entry stays put.
+   * Several entries are blended by the same clock as the lamps.
+   */
+  light?: ThemeName[];
 }
 
 export interface Shot {
@@ -93,7 +101,7 @@ export interface Block {
   delay?: number;
   /** One window uses "fade" so a play shot can turn a single light off. */
   lamp?: "keep" | "fade";
-  rig?: "body" | "leg" | "arm";
+  rig?: "body" | "leg" | "arm" | "wheel";
   /** 0 or 1, opposite sides of a walk cycle. */
   phase?: number;
   /** Local Y of the swing pivot, relative to the block centre. */
@@ -174,5 +182,8 @@ export interface Palette {
     stone: string;
     plank: string;
     sand: string;
+    car: string;
+    bloom: string;
+    petal: string;
   };
 }

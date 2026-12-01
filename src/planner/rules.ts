@@ -1,5 +1,5 @@
 import type { Animation, CameraMove, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
-import { composeArc, isShortWalk, propsForSentence } from "../library/compose.js";
+import { composeArc, composeStroll, isOpenWalk, isShortWalk, propsForSentence } from "../library/compose.js";
 
 const SPLIT = /(?<=[。！？!?])/;
 
@@ -46,6 +46,28 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
       shots: [shot],
     };
   }
+  if (isOpenWalk(normalizeScript(text), sentences.length)) {
+    const stroll = composeStroll(text);
+    const say = sentences.join("");
+    const hint = Math.min(20, Math.max(8.2, sentences.reduce((sum, line) => sum + hintFor(line), 0)));
+    const shot: Shot = {
+      say,
+      durationHint: Math.round(hint * 10) / 10,
+      camera: stroll.camera,
+      scene: { animation: "hold", props: stroll.props, light: stroll.light },
+    };
+    return {
+      v: 1,
+      title,
+      style: stroll.style ?? style,
+      theme: opts?.theme ?? stroll.theme,
+      aspect: "portrait",
+      voice: "zh-CN-YunxiNeural",
+      rate: "+0%",
+      seed: 7,
+      shots: [shot],
+    };
+  }
   const moves: CameraMove[] = ["orbit", "dolly-in", "crane", "dolly-out", "static"];
   const shots: Shot[] = sentences.map((say, index) => ({
     say,
@@ -72,8 +94,11 @@ export function detectStyle(text: string): Style {
 
 export function detectTheme(text: string): ThemeName {
   if (/产品|发布|相机|新品/.test(text)) return "studio";
-  if (/黄昏|傍晚|日落/.test(text)) return "dusk";
-  if (/清晨|白天|纸上|留白/.test(text)) return "paper";
+  if (/夜里|深夜|夜晚/.test(text)) return "ink";
+  if (/晚上|黄昏|傍晚|日落/.test(text)) return "dusk";
+  if (/阴天|多云|天阴/.test(text)) return "overcast";
+  if (/早上|清晨|晨光/.test(text)) return "morning";
+  if (/阳光|白天|纸上|留白|晴/.test(text)) return "paper";
   return "ink";
 }
 

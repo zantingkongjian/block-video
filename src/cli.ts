@@ -92,7 +92,7 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
   node dist/cli.js library
 
 常用参数
-  --style lego|voxel          --theme ink|paper|dusk|studio
+  --style lego|voxel          --theme ink|paper|dusk|studio|morning|overcast
   --aspect portrait|landscape --fps 30 --width --height
   --quality draft|standard|high
   --no-tts                    不联网配音，用 durationHint 计时
@@ -203,7 +203,7 @@ function applyOverrides(board: Storyboard, flags: Flags): Storyboard {
 }
 
 function isTheme(v: string | undefined): v is ThemeName {
-  return v === "ink" || v === "paper" || v === "dusk" || v === "studio";
+  return v === "ink" || v === "paper" || v === "dusk" || v === "studio" || v === "morning" || v === "overcast";
 }
 
 function formatOf(board: Storyboard, flags: Flags): { width: number; height: number; fps: number } {

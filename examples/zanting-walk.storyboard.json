@@ -1,0 +1,110 @@
+{
+  "v": 1,
+  "title": "旁边有什么声音",
+  "style": "lego",
+  "theme": "paper",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 7,
+  "shots": [
+    {
+      "say": "旁边有什么声音，听一听就行。也许是车开过去，也许是有人在说话。眼前要是有阳光，有大树，有花草，看一眼。阴天也能走，不一定非要天气很好才出门。早上走也行，晚上走也行，饭后走走也行。",
+      "durationHint": 20,
+      "camera": {
+        "move": "reveal",
+        "orbitDeg": 8
+      },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          {
+            "kind": "ground",
+            "asset": "baseplate",
+            "size": 1.7
+          },
+          {
+            "kind": "path",
+            "asset": "lane",
+            "at": [
+              -1,
+              -0.6
+            ],
+            "size": 1.55
+          },
+          {
+            "kind": "tree",
+            "asset": "broad-oak",
+            "at": [
+              4.35,
+              1.7
+            ]
+          },
+          {
+            "kind": "flora",
+            "asset": "blossom",
+            "at": [
+              -4.5,
+              1.15
+            ]
+          },
+          {
+            "kind": "flora",
+            "asset": "blossom",
+            "at": [
+              2.55,
+              4.7
+            ]
+          },
+          {
+            "kind": "seat",
+            "asset": "bench",
+            "at": [
+              -5.15,
+              4.05
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "minifig",
+            "at": [
+              -0.5,
+              6.4
+            ],
+            "to": [
+              -0.5,
+              0.85
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "minifig",
+            "at": [
+              -3.35,
+              5.15
+            ],
+            "color": "#b85a3d"
+          },
+          {
+            "kind": "vehicle",
+            "asset": "hatch",
+            "at": [
+              -8.2,
+              3.35
+            ],
+            "to": [
+              8.2,
+              3.35
+            ]
+          }
+        ],
+        "light": [
+          "morning",
+          "paper",
+          "overcast",
+          "dusk"
+        ]
+      }
+    }
+  ]
+}

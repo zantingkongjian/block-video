@@ -60,11 +60,24 @@ function assTime(sec: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
-export function renderAss(cues: Cue[], width: number, height: number, fontName: string): string {
+/**
+ * Burned-in captions sit above the Douyin / Reels / Shorts bottom chrome.
+ * Portrait margin is about 22% of the frame height.
+ */
+export function subtitleInsets(width: number, height: number): { size: number; marginV: number; marginH: number } {
   const portrait = height >= width;
-  const size = portrait ? 52 : 42;
-  const marginV = portrait ? 210 : 64;
-  const marginH = portrait ? 86 : 120;
+  if (portrait) {
+    return {
+      size: Math.round(Math.min(54, Math.max(44, width * 0.048))),
+      marginV: Math.round(height * 0.22),
+      marginH: Math.round(width * 0.08),
+    };
+  }
+  return { size: 42, marginV: Math.round(height * 0.09), marginH: 120 };
+}
+
+export function renderAss(cues: Cue[], width: number, height: number, fontName: string): string {
+  const { size, marginV, marginH } = subtitleInsets(width, height);
   const header = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${width}
@@ -74,7 +87,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,${fontName},${size},&H00FFFFFF,&H000000FF,&H00110F0C,&H64000000,0,0,0,0,100,100,1,0,1,2.2,0,2,${marginH},${marginH},${marginV},1
+Style: Default,${fontName},${size},&H00FFFFFF,&H000000FF,&H00110F0C,&H78000000,0,0,0,0,100,100,1,0,1,2.6,0.6,2,${marginH},${marginH},${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

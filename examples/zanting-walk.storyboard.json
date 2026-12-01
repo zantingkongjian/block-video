@@ -1,0 +1,170 @@
+{
+  "v": 1,
+  "title": "旁边有什么声音",
+  "style": "lego",
+  "theme": "paper",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 7,
+  "shots": [
+    {
+      "say": "旁边有什么声音，听一听就行。也许是车开过去，也许是有人在说话。眼前要是有阳光，有大树，有花草，看一眼。阴天也能走，不一定非要天气很好才出门。早上走也行，晚上走也行，饭后走走也行。",
+      "durationHint": 20,
+      "camera": {
+        "move": "static",
+        "orbitDeg": 0,
+        "path": [
+          {
+            "at": 0,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.1,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.2,
+            "move": "glance",
+            "subject": "car",
+            "motivation": "文案说到车"
+          },
+          {
+            "at": 0.34,
+            "move": "glance",
+            "subject": "car",
+            "motivation": "文案说到车"
+          },
+          {
+            "at": 0.46,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
+          },
+          {
+            "at": 0.58,
+            "move": "close",
+            "subject": "sitter",
+            "motivation": "有人在说话"
+          },
+          {
+            "at": 0.74,
+            "move": "close",
+            "subject": "sitter",
+            "motivation": "有人在说话"
+          },
+          {
+            "at": 0.88,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
+          },
+          {
+            "at": 1,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          }
+        ]
+      },
+      "scene": {
+        "animation": "hold",
+        "props": [
+          {
+            "kind": "ground",
+            "asset": "baseplate",
+            "size": 1.7
+          },
+          {
+            "kind": "path",
+            "asset": "lane",
+            "at": [
+              -1,
+              -0.6
+            ],
+            "size": 1.55
+          },
+          {
+            "kind": "tree",
+            "asset": "broad-oak",
+            "at": [
+              4.35,
+              1.7
+            ]
+          },
+          {
+            "kind": "flora",
+            "asset": "blossom",
+            "at": [
+              -4.5,
+              1.15
+            ]
+          },
+          {
+            "kind": "flora",
+            "asset": "blossom",
+            "at": [
+              2.55,
+              4.7
+            ]
+          },
+          {
+            "kind": "seat",
+            "asset": "bench",
+            "at": [
+              -5.15,
+              4.05
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "walker",
+            "at": [
+              -0.5,
+              6.4
+            ],
+            "to": [
+              -0.5,
+              0.85
+            ],
+            "outfit": "navy",
+            "pose": "stand"
+          },
+          {
+            "kind": "character",
+            "asset": "walker",
+            "at": [
+              -5.15,
+              4.05
+            ],
+            "pose": "sit",
+            "outfit": "rust"
+          },
+          {
+            "kind": "vehicle",
+            "asset": "hatch",
+            "at": [
+              -8.2,
+              3.35
+            ],
+            "to": [
+              8.2,
+              3.35
+            ]
+          }
+        ],
+        "light": [
+          "morning",
+          "paper",
+          "overcast",
+          "dusk"
+        ]
+      }
+    }
+  ],
+  "change": "人遇见开过的车、坐着说话的人，所以镜头只在新信息出现时动一下，其余停着看。"
+}

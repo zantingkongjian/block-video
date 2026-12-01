@@ -8,7 +8,7 @@ export function ffprobe(file: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = spawn("ffprobe", [
       "-v", "error",
-      "-show_entries", "format=duration,size,bit_rate:stream=codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels",
+      "-show_entries", "format=duration,size,bit_rate:stream=codec_name,width,height,pix_fmt,color_space,r_frame_rate,avg_frame_rate,sample_rate,channels",
       "-of", "json",
       file,
     ], { stdio: ["ignore", "pipe", "pipe"] });

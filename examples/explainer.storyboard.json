@@ -11,44 +11,121 @@
     {
       "say": "我们总以为，再快一点就能追上。",
       "durationHint": 3.4,
-      "camera": { "move": "orbit", "orbitDeg": 10 },
+      "camera": {
+        "move": "orbit",
+        "orbitDeg": 10
+      },
       "scene": {
         "animation": "build",
         "props": [
-          { "kind": "ground", "size": 1.1 },
-          { "kind": "tower", "at": [-4, -1], "height": 9 },
-          { "kind": "tower", "at": [3, -2], "height": 6 },
-          { "kind": "house", "at": [0, 2] }
+          {
+            "kind": "ground",
+            "size": 1.1
+          },
+          {
+            "kind": "tower",
+            "at": [
+              -4,
+              -1
+            ],
+            "height": 9
+          },
+          {
+            "kind": "tower",
+            "at": [
+              3,
+              -2
+            ],
+            "height": 6
+          },
+          {
+            "kind": "house",
+            "at": [
+              0,
+              2
+            ]
+          }
         ]
       }
     },
     {
       "say": "拖慢你的，往往是方向。",
       "durationHint": 2.8,
-      "camera": { "move": "dolly-in", "dolly": 0.9 },
+      "camera": {
+        "move": "dolly-in",
+        "dolly": 0.9
+      },
       "scene": {
         "animation": "hold",
         "props": [
-          { "kind": "ground", "size": 1 },
-          { "kind": "path", "at": [0, 0] },
-          { "kind": "character", "at": [-1, 2] },
-          { "kind": "hill", "at": [5, -2] },
-          { "kind": "tree", "at": [-4, -1] }
+          {
+            "kind": "ground",
+            "size": 1
+          },
+          {
+            "kind": "path",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "character",
+            "at": [
+              -1,
+              2
+            ]
+          },
+          {
+            "kind": "hill",
+            "at": [
+              5,
+              -2
+            ]
+          },
+          {
+            "kind": "tree",
+            "at": [
+              -4,
+              -1
+            ]
+          }
         ]
       }
     },
     {
       "say": "今晚，只关掉一扇窗。",
       "durationHint": 2.8,
-      "camera": { "move": "crane" },
+      "camera": {
+        "move": "crane"
+      },
       "scene": {
         "animation": "hold",
         "props": [
-          { "kind": "ground", "size": 0.85 },
-          { "kind": "house", "at": [0, 0] },
-          { "kind": "text", "text": "1", "at": [4, 1, 2], "color": "#e08a6a" }
+          {
+            "kind": "ground",
+            "size": 0.85
+          },
+          {
+            "kind": "house",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "1",
+            "at": [
+              4,
+              1,
+              2
+            ],
+            "color": "#e08a6a"
+          }
         ]
       }
     }
-  ]
+  ],
+  "change": "人遇见这一片积木地方，所以镜头只在新信息出现时动一下，其余停着看。"
 }

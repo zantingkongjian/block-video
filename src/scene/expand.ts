@@ -1,6 +1,8 @@
-import type { Block, ExpandedScene, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
+import type { Block, ExpandedScene, Prop, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 import { themeByName } from "./palette.js";
 import { ldrawToBlocks } from "./ldraw.js";
+import { OAK, SEAT_TOP, TILE, WALKER, assetById, defaultAssetId, figureRecipe, houseRecipe, outfitById, treeRecipe } from "../library/catalog.js";
+import { kitRecipe, partSize, type KitPiece } from "../library/inventory.js";
 
 interface Cell {
   x: number;
@@ -12,6 +14,7 @@ interface Cell {
   emissive?: string;
   transparent?: boolean;
   tag?: string;
+  lamp?: "keep" | "fade";
 }
 
 const BH = 1.2;
@@ -33,36 +36,50 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
   const direct: Block[] = [];
   const texts: TextMark[] = [];
   const rng = mulberry32((scene?.seed ?? seed) >>> 0);
+  const houses = props
+    .filter((prop) => prop.kind === "house")
+    .map((prop) => groundXZ(prop.at));
 
   for (const prop of props) {
-    const at = prop.at ?? [0, 0];
-    const x = at[0] ?? 0;
-    const z = at.length === 3 ? (at[2] ?? 0) : (at[1] ?? 0);
-    const y = at.length === 3 ? (at[1] ?? 0) : 0;
+    const at = groundXZ(prop.at);
+    let x = at.x;
+    let z = at.z;
+    const y = prop.at?.length === 3 ? (prop.at[1] ?? 0) : 0;
     const wall = prop.color || C.wall;
     const roof = prop.roof || C.roof;
+    useAsset(prop);
     switch (prop.kind) {
       case "ground":
         addGround(cells, style, x, z, prop.size ?? 1, C);
         break;
       case "house":
         if (style === "voxel") addHouseVoxel(cells, x, z, wall, roof, C);
-        else addHouseLego(cells, x, z, wall, roof, C);
+        else addHouseLego(cells, x, z, wall, roof, C, prop.asset);
         break;
       case "tower":
         if (style === "voxel") addTowerVoxel(cells, x, z, prop.height ?? 8, prop.color || C.stone, C);
         else addTowerLego(cells, x, z, prop.height ?? 7, prop.color || C.tower, roof, C);
         break;
-      case "tree":
+      case "tree": {
+        const placed = clearTree(x, z, houses);
+        x = placed.x;
+        z = placed.z;
         if (style === "voxel") addTreeVoxel(cells, x, z, C, rng);
-        else addTreeLego(cells, x, z, C, rng);
+        else addTreeLego(cells, x, z, C, treeRecipe(prop.asset));
         break;
-      case "character":
+      }
+      case "character": {
+        const placed = clearCharacter(x, z, houses);
+        x = placed.x;
+        z = placed.z;
+        const goal = prop.to ? clearCharacter(groundXZ(prop.to).x, groundXZ(prop.to).z, houses) : undefined;
         if (style === "voxel") addCharacterVoxel(cells, x, z, C);
-        else addCharacterLego(direct, x, z, C);
+        else if (prop.asset === "walker") addWalker(direct, x, z, goal, prop);
+        else addCharacterLego(direct, x, z, goal, C, prop.asset, prop.color);
         break;
+      }
       case "path":
-        addPath(cells, style, x, z, C);
+        addPath(cells, style, x, z, C, prop.size);
         break;
       case "water":
         addWater(cells, style, x, z, C);
@@ -70,6 +87,18 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
       case "hill":
         if (style === "voxel") addHillVoxel(cells, x, z, C);
         else addHillLego(cells, x, z, C);
+        break;
+      case "flora":
+        if (style === "voxel") addFloraVoxel(cells, x, z);
+        else addFloraLego(cells, x, z, C);
+        break;
+      case "seat":
+        if (style === "voxel") addBenchVoxel(cells, x, z);
+        else addBenchLego(direct, x, z, C);
+        break;
+      case "vehicle":
+        if (style === "voxel") addVehicleVoxel(cells, x, z);
+        else addVehicleLego(direct, prop, C);
         break;
       case "platform":
         if (style === "voxel") addPlatformVoxel(cells, x, z, C);
@@ -89,11 +118,146 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
     }
   }
 
+  if (style === "lego" && props.some((prop) => prop.kind === "ground")) dressWorld(cells, direct, C);
   let blocks = style === "voxel" ? cellsToVoxels(cells) : cellsToLego(cells);
   blocks = blocks.concat(direct);
   if (scene?.ldraw) blocks = blocks.concat(ldrawToBlocks(scene.ldraw));
   assignOrder(blocks);
+  assignDelays(blocks);
   return { blocks, texts };
+}
+
+function groundXZ(at?: number[]): { x: number; z: number } {
+  if (!at) return { x: 0, z: 0 };
+  return {
+    x: at[0] ?? 0,
+    z: at.length === 3 ? (at[2] ?? 0) : (at[1] ?? 0),
+  };
+}
+
+/** Push a tree off a house roof. Leaf radius is 1.5 studs; the roof reaches 5.5. */
+function clearTree(x: number, z: number, houses: Array<{ x: number; z: number }>): { x: number; z: number } {
+  let px = Math.round(x);
+  let pz = Math.round(z);
+  for (const house of houses) {
+    const hx = Math.round(house.x);
+    const hz = Math.round(house.z);
+    for (let guard = 0; guard < 8; guard++) {
+      const dx = px - hx;
+      const dz = pz - hz;
+      if (Math.abs(dx) >= 8 || Math.abs(dz) >= 7) break;
+      if (Math.abs(dx) >= Math.abs(dz)) px += dx >= 0 ? 1 : -1;
+      else pz += dz >= 0 ? 1 : -1;
+    }
+  }
+  return { x: px, z: pz };
+}
+
+/** Keep a minifig outside the wall volume so a walk cannot pass through brick. */
+function clearCharacter(x: number, z: number, houses: Array<{ x: number; z: number }>): { x: number; z: number } {
+  let px = x;
+  let pz = z;
+  for (const house of houses) {
+    const hx = Math.round(house.x);
+    const hz = Math.round(house.z);
+    const dx = px - hx;
+    const dz = pz - hz;
+    const limitX = 5.6;
+    const limitZ = 4.6;
+    if (Math.abs(dx) >= limitX || Math.abs(dz) >= limitZ) continue;
+    const penX = limitX - Math.abs(dx);
+    const penZ = limitZ - Math.abs(dz);
+    if (penZ <= penX) pz += (dz >= 0 ? 1 : -1) * (penZ + 0.02);
+    else px += (dx >= 0 ? 1 : -1) * (penX + 0.02);
+  }
+  return { x: px, z: pz };
+}
+
+function shadeHex(hex: string, delta: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => Math.max(0, Math.min(255, ((n >> shift) & 255) + delta));
+  return `#${[channel(16), channel(8), channel(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Studded plates past the stage, then a cheap ring of reused kits. Far pieces are a few bricks, not a second city. */
+function dressWorld(cells: Cell[], direct: Block[], C: ReturnType<typeof themeByName>["colors"]): void {
+  const pad = C.pad;
+  const alt = shadeHex(pad, -28);
+  const sand = C.sand;
+  let edgeX = 8;
+  let edgeZ = 8;
+  for (const cell of cells) {
+    if (cell.tag !== "ground") continue;
+    edgeX = Math.max(edgeX, Math.abs(cell.x) + 0.5);
+    edgeZ = Math.max(edgeZ, Math.abs(cell.z) + 0.5);
+  }
+  // A large outdoor plate is the default walk: one core baseplate in the void.
+  // Do not extend the ground or pack a street unless a script places those kits itself.
+  // See docs/quality.md.
+  if (edgeX >= 10) return;
+  const reach = 52;
+  const step = 26;
+  const strips: Array<[number, number, number, number]> = [
+    [-reach, reach, edgeZ, reach],
+    [-reach, reach, -reach, -edgeZ],
+    [-reach, -edgeX, -edgeZ, edgeZ],
+    [edgeX, reach, -edgeZ, edgeZ],
+  ];
+  let tile = 0;
+  for (const [x0, x1, z0, z1] of strips) {
+    for (let x = x0; x < x1 - 0.5; x += step) {
+      for (let z = z0; z < z1 - 0.5; z += step) {
+        const w = Math.min(step, x1 - x) - 0.2;
+        const d = Math.min(step, z1 - z) - 0.2;
+        if (w < 4 || d < 4) continue;
+        const band = tile++;
+        const color = band % 5 === 0 ? sand : band % 2 === 0 ? pad : alt;
+        direct.push({
+          x: x + w / 2, y: plateY(0), z: z + d / 2, w, d, h: PH,
+          color, shape: "box", tag: "ground", order: 0,
+        });
+      }
+    }
+  }
+  placeKit(direct, "shed", 24, -18, C);
+  placeKit(direct, "shed", -26, -14, C);
+  placeKit(direct, "sapling", 10, -20, C);
+  placeKit(direct, "sapling", -14, -22, C);
+  placeKit(direct, "hedge", 18, 16, C);
+  placeKit(direct, "lamp-post", -8, -16, C);
+  placeKit(direct, "low-wall", 6, 18, C);
+  placeKit(direct, "bollard", 16, -8, C);
+}
+
+function placeKit(
+  direct: Block[],
+  id: string,
+  x: number,
+  z: number,
+  C: ReturnType<typeof themeByName>["colors"],
+): void {
+  const recipe = kitRecipe(id);
+  if (!recipe) return;
+  for (const piece of recipe) {
+    const size = partSize(piece.part);
+    if (!size) continue;
+    direct.push({
+      x: x + piece.dx,
+      y: piece.dy,
+      z: z + piece.dz,
+      w: piece.turn ? size.d : size.w,
+      d: piece.turn ? size.w : size.d,
+      h: size.h,
+      color: inkOf(piece, C),
+      shape: size.shape,
+      tag: "scenery",
+      order: 0,
+    });
+  }
+}
+
+function inkOf(piece: KitPiece, C: ReturnType<typeof themeByName>["colors"]): string {
+  return C[piece.ink];
 }
 
 function addGround(cells: Cell[], style: Style, ox: number, oz: number, size: number, C: ReturnType<typeof themeByName>["colors"]): void {
@@ -116,51 +280,84 @@ function addGround(cells: Cell[], style: Style, ox: number, oz: number, size: nu
   }
 }
 
-function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roof: string, C: ReturnType<typeof themeByName>["colors"]): void {
+function useAsset(prop: Prop): void {
+  const id = prop.asset ?? defaultAssetId(prop.kind);
+  if (!id) return;
+  const asset = assetById(id);
+  if (!asset) throw new Error("未知素材 " + id);
+  if (asset.kind !== prop.kind) throw new Error(`素材 ${id} 不是 ${prop.kind}`);
+}
+
+function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roofColor: string, C: ReturnType<typeof themeByName>["colors"], assetId?: string): void {
+  const spec = houseRecipe(assetId);
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let x = ix - 5; x <= ix + 5; x++) {
-    for (let z = iz - 4; z <= iz + 4; z++) {
-      cells.push({ x, z, wy: plateY(0), unit: "plate", color: C.pad, tag: "house" });
+  const xOut = spec.wallHalfX + spec.overhang;
+  const zOut = spec.wallHalfZ + spec.overhang;
+  for (let x = ix - xOut; x <= ix + xOut; x++) {
+    for (let z = iz - zOut; z <= iz + zOut; z++) {
+      cells.push({ x, z, wy: plateY(0), unit: "plate", color: C.pad, tag: "ground" });
     }
   }
-  for (let layer = 0; layer < 5; layer++) {
+  for (let layer = 0; layer < spec.courses; layer++) {
     const wy = brickY(layer) + PH;
-    for (let x = ix - 4; x <= ix + 4; x++) {
-      const door = layer < 3 && (x === ix - 1 || x === ix);
-      const win = layer === 2 && (x === ix - 3 || x === ix + 3);
-      pushWall(cells, x, iz + 3, wy, door, win, wall, C.glass, "house");
+    for (let x = ix - spec.wallHalfX; x <= ix + spec.wallHalfX; x++) {
+      const door = layer < spec.doorCourses && spec.doorXs.includes(x - ix);
+      const win = spec.frontWindows.find((item) => layer === spec.windowCourse && x - ix === item.dx);
+      pushWall(cells, x, iz + spec.wallHalfZ, wy, door, Boolean(win), wall, C.glass, "house", win?.lamp);
     }
-    for (let x = ix - 4; x <= ix + 4; x++) {
-      const win = layer === 2 && (x === ix - 2 || x === ix + 2);
-      pushWall(cells, x, iz - 3, wy, false, win, wall, C.glass, "house");
+    for (let x = ix - spec.wallHalfX; x <= ix + spec.wallHalfX; x++) {
+      const win = spec.backWindows.find((item) => layer === spec.windowCourse && x - ix === item.dx);
+      pushWall(cells, x, iz - spec.wallHalfZ, wy, false, Boolean(win), wall, C.glass, "house", win?.lamp);
     }
-    for (const x of [ix - 4, ix + 4]) {
-      for (let z = iz - 2; z <= iz + 2; z++) {
-        const win = layer === 2 && z === iz;
-        pushWall(cells, x, z, wy, false, win, wall, C.glass, "house");
+    for (const side of [-spec.wallHalfX, spec.wallHalfX]) {
+      for (let z = iz - (spec.wallHalfZ - 1); z <= iz + (spec.wallHalfZ - 1); z++) {
+        const win = spec.sideWindow && layer === spec.windowCourse && z === iz;
+        pushWall(cells, ix + side, z, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
       }
     }
   }
-  const roofBottom = PH + 5 * BH;
-  fillPlate(cells, ix - 5, ix + 5, iz - 4, iz + 4, plateY(roofBottom), roof, "house");
-  fillPlate(cells, ix - 5, ix + 5, iz - 3, iz + 3, plateY(roofBottom + PH), roof, "house");
-  fillPlate(cells, ix - 5, ix + 5, iz - 2, iz + 2, plateY(roofBottom + PH * 2), roof, "house");
-  fillPlate(cells, ix - 4, ix + 4, iz - 1, iz + 1, plateY(roofBottom + PH * 3), roof, "house");
-  for (let layer = 0; layer < 3; layer++) {
-    cells.push({ x: ix + 3, z: iz - 1, wy: brickY(layer) + roofBottom + PH * 3, unit: "brick", color: C.trunk, tag: "house" });
+  const roofBottom = PH + spec.courses * BH;
+  for (let layer = 0; layer < 4; layer++) {
+    const halfX = layer === 3 ? spec.wallHalfX : xOut;
+    const halfZ = zOut - layer;
+    fillPlate(cells, ix - halfX, ix + halfX, iz - halfZ, iz + halfZ, plateY(roofBottom + PH * layer), roofColor, "roof");
+  }
+  for (let layer = 0; layer < spec.chimney.courses; layer++) {
+    cells.push({
+      x: ix + spec.chimney.dx,
+      z: iz + spec.chimney.dz,
+      wy: brickY(layer) + roofBottom + PH * 3,
+      unit: "brick",
+      color: C.trunk,
+      tag: "house",
+    });
   }
   cells.push({
-    x: ix + 3, z: iz - 1,
-    wy: plateY(roofBottom + PH * 3 + 3 * BH),
-    unit: "plate", color: "#3a3a3a", tag: "house",
+    x: ix + spec.chimney.dx,
+    z: iz + spec.chimney.dz,
+    wy: plateY(roofBottom + PH * 3 + spec.chimney.courses * BH),
+    unit: "plate",
+    color: "#3a3a3a",
+    tag: "roof",
   });
 }
 
-function pushWall(cells: Cell[], x: number, z: number, wy: number, door: boolean, win: boolean, wall: string, glass: string, tag: string): void {
+function pushWall(
+  cells: Cell[],
+  x: number,
+  z: number,
+  wy: number,
+  door: boolean,
+  win: boolean,
+  wall: string,
+  glass: string,
+  tag: string,
+  lamp?: "keep" | "fade",
+): void {
   if (door) return;
   if (win) {
-    cells.push({ x, z, wy, unit: "brick", color: glass, emissive: glass, transparent: true, tag });
+    cells.push({ x, z, wy, unit: "brick", color: glass, emissive: glass, transparent: true, tag, lamp: lamp ?? "keep" });
     return;
   }
   cells.push({ x, z, wy, unit: "brick", color: wall, tag });
@@ -270,22 +467,13 @@ function addTowerVoxel(cells: Cell[], ox: number, oz: number, height: number, _c
   }
 }
 
-function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], rng: () => number): void {
+function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], spec = OAK): void {
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let layer = 0; layer < 4; layer++) {
+  for (let layer = 0; layer < spec.trunkCourses; layer++) {
     cells.push({ x: ix, z: iz, wy: brickY(layer), unit: "brick", color: C.trunk, tag: "tree" });
   }
-  const spots: Array<[number, number, number]> = [
-    [0, 0, 4], [0, 0, 5], [0, 0, 6],
-    [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4],
-    [-1, 0, 5], [1, 0, 5], [0, -1, 5], [0, 1, 5],
-    [-1, 1, 4], [1, 1, 4], [-1, -1, 4], [1, -1, 4],
-    [-1, 1, 5], [1, -1, 5],
-  ];
-  for (const [dx, dz, layer] of spots) {
-    const corner = Math.abs(dx) === 1 && Math.abs(dz) === 1;
-    if (corner && rng() < 0.35) continue;
+  for (const [dx, dz, layer] of spec.canopy) {
     cells.push({ x: ix + dx, z: iz + dz, wy: brickY(layer), unit: "brick", color: C.leaf, tag: "tree" });
   }
 }
@@ -309,25 +497,137 @@ function addTreeVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<typeo
   void C;
 }
 
-function addCharacterLego(direct: Block[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
-  const legH = 1.05;
-  const torsoH = 1.15;
-  const head = 0.92;
-  const push = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, shape: Block["shape"] = "studded") => {
-    direct.push({ x, y, z, w, h, d, color, shape, tag: "character", order: 0 });
+function addWalker(
+  direct: Block[],
+  ox: number,
+  oz: number,
+  goal: { x: number; z: number } | undefined,
+  prop: Prop,
+): void {
+  const spec = WALKER;
+  const look = outfitById(prop.outfit);
+  const pose: Block["pose"] = prop.pose === "sit" ? "sit" : "stand";
+  const stand = spec.foot + spec.thigh + spec.shin;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    rig: Block["rig"],
+    phase: number,
+    joint: number,
+    shape: Block["shape"] = "studded",
+  ) => {
+    direct.push({
+      x: ox + lx, y, z: oz + lz, w, h, d, color, shape,
+      tag: "character", order: 0, rig, phase, joint, pose,
+      rootX: ox, rootZ: oz, localX: lx, localZ: lz,
+      goalX: goal?.x, goalZ: goal?.z,
+    });
   };
-  push(ox - 0.32, legH / 2, oz, 0.7, legH, 0.85, C.pants);
-  push(ox + 0.32, legH / 2, oz, 0.7, legH, 0.85, C.pants);
+  const side = (phase: 0 | 1) => (phase === 0 ? -1 : 1) * spec.stance;
+  for (const phase of [0, 1] as const) {
+    const lx = side(phase);
+    push(lx, stand, 0, 0.2, 0.2, 0.2, look.joint, "hip-ball", phase, 0, "box");
+    const thighH = spec.thigh * 0.78;
+    push(lx, stand - thighH / 2, 0, 0.28, thighH, 0.3, look.pants, "thigh", phase, thighH / 2);
+    push(lx, stand - spec.thigh, 0, 0.18, 0.18, 0.18, look.joint, "knee-ball", phase, 0, "box");
+    const shinH = spec.shin * 0.78;
+    push(lx, stand - spec.thigh - shinH / 2, 0, 0.24, shinH, 0.26, look.pants, "shin", phase, shinH / 2);
+    push(lx, spec.foot / 2, 0.06, 0.32, spec.foot, 0.48, look.shoe, "foot", phase, 0);
+    const armX = (phase === 0 ? -1 : 1) * 0.56;
+    const shoulderY = stand + spec.shoulder;
+    const upperH = spec.upperArm * 0.78;
+    push(armX, shoulderY - upperH / 2, 0, 0.22, upperH, 0.22, look.shirt, "upper-arm", phase, upperH / 2);
+    push(armX, shoulderY - spec.upperArm, 0, 0.14, 0.14, 0.14, look.joint, "elbow-ball", phase, 0, "box");
+    const foreH = spec.foreArm * 0.78;
+    push(armX, shoulderY - spec.upperArm - foreH / 2, 0, 0.2, foreH, 0.2, look.skin, "forearm", phase, foreH / 2);
+  }
+  push(0, stand + 0.12, 0, 0.72, 0.28, 0.42, look.pants, "body", 0, 0);
+  push(0, stand + 0.4, 0, 0.84, 0.34, 0.46, look.shirt, "body", 0, 0);
+  push(0, stand + 0.66, 0, 0.76, 0.26, 0.4, look.shirt, "body", 0, 0);
+  push(0, stand + spec.shoulder, 0, 1.16, 0.16, 0.4, look.shirt, "body", 0, 0);
+  push(-0.52, stand + spec.shoulder + 0.02, 0, 0.22, 0.14, 0.28, look.shirt, "body", 0, 0);
+  push(0.52, stand + spec.shoulder + 0.02, 0, 0.22, 0.14, 0.28, look.shirt, "body", 0, 0);
+  const headY = stand + spec.shoulder + 0.1 + spec.head / 2;
+  push(0, headY, 0, 0.62, spec.head, 0.58, look.skin, "body", 0, 0);
+  push(-0.14, headY + 0.02, 0.28, 0.08, 0.08, 0.05, "#1c1c1c", "body", 0, 0, "box");
+  push(0.14, headY + 0.02, 0.28, 0.08, 0.08, 0.05, "#1c1c1c", "body", 0, 0, "box");
+  push(0, headY + spec.head / 2 + 0.06, 0, 0.66, 0.14, 0.62, look.hair, "hat", 0, 0);
+  push(0, headY + spec.head / 2 + 0.16, 0, look.brim ? 0.78 : 0.7, 0.1, look.brim ? 0.78 : 0.66, look.hat, "hat", 0, 0);
+  if (look.brim) push(0, headY + spec.head / 2 + 0.08, 0.28, 0.7, 0.06, 0.28, look.hat, "hat", 0, 0);
+  if (look.bagOn) push(spec.stance + 0.42, stand + 0.18, 0.02, 0.26, 0.34, 0.18, look.bag, "bag", 0, 0);
+}
+
+function addCharacterLego(
+  direct: Block[],
+  ox: number,
+  oz: number,
+  goal: { x: number; z: number } | undefined,
+  C: ReturnType<typeof themeByName>["colors"],
+  assetId?: string,
+  shirt?: string,
+): void {
+  const spec = figureRecipe(assetId);
+  const legH = spec.legH;
+  const torsoH = spec.torsoH;
+  const head = spec.head;
+  const armH = spec.armH;
+  const handH = spec.hand;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    rig: Block["rig"],
+    phase: number,
+    joint: number,
+    shape: Block["shape"] = "studded",
+  ) => {
+    direct.push({
+      x: ox + lx,
+      y,
+      z: oz + lz,
+      w, h, d,
+      color,
+      shape,
+      tag: "character",
+      order: 0,
+      rig,
+      phase,
+      joint,
+      rootX: ox,
+      rootZ: oz,
+      localX: lx,
+      localZ: lz,
+      goalX: goal?.x,
+      goalZ: goal?.z,
+    });
+  };
+  push(-spec.stance, legH / 2, 0, 0.46, legH, spec.legD, C.pants, "leg", 0, legH / 2);
+  push(spec.stance, legH / 2, 0, 0.46, legH, spec.legD, C.pants, "leg", 1, legH / 2);
   const torsoY = legH + torsoH / 2;
-  push(ox, torsoY, oz, 1.45, torsoH, 0.9, C.shirt);
-  const armY = legH + torsoH * 0.55;
-  push(ox - 1.0, armY, oz, 0.42, 0.85, 0.42, C.shirt);
-  push(ox + 1.0, armY, oz, 0.42, 0.85, 0.42, C.skin);
-  const headY = legH + torsoH + head / 2;
-  push(ox, headY, oz, 1.0, head, 1.0, C.skin);
-  push(ox, headY + head / 2 + 0.12, oz, 1.12, 0.26, 1.12, C.hair);
-  push(ox - 0.22, headY + 0.06, oz + 0.5, 0.14, 0.14, 0.08, "#1c1c1c", "box");
-  push(ox + 0.22, headY + 0.06, oz + 0.5, 0.14, 0.14, 0.08, "#1c1c1c", "box");
+  push(0, torsoY, 0, spec.torsoW, torsoH, spec.torsoD, shirt || C.shirt, "body", 0, 0);
+  const sleeve = shirt || C.shirt;
+  const armY = legH + torsoH - 0.08 - armH / 2;
+  const shoulderY = armY + armH / 2;
+  push(-0.84, armY, 0, 0.34, armH, 0.34, sleeve, "arm", 0, armH / 2, "box");
+  push(0.84, armY, 0, 0.34, armH, 0.34, sleeve, "arm", 1, armH / 2, "box");
+  const handY = armY - armH / 2 - handH / 2 + 0.04;
+  const handJoint = shoulderY - handY;
+  push(-0.84, handY, 0, 0.3, handH, 0.3, C.skin, "arm", 0, handJoint, "box");
+  push(0.84, handY, 0, 0.3, handH, 0.3, C.skin, "arm", 1, handJoint, "box");
+  const headY = legH + torsoH + head / 2 + 0.02;
+  push(0, headY, 0, 0.9, head, 0.9, C.skin, "body", 0, 0);
+  push(0, headY + head / 2 + 0.08, 0, 1.0, 0.22, 1.0, C.hair, "body", 0, 0);
+  push(-0.18, headY + 0.04, 0.46, 0.12, 0.12, 0.06, "#1c1c1c", "body", 0, 0, "box");
+  push(0.18, headY + 0.04, 0.46, 0.12, 0.12, 0.06, "#1c1c1c", "body", 0, 0, "box");
 }
 
 function addCharacterVoxel(cells: Cell[], ox: number, oz: number, _C: ReturnType<typeof themeByName>["colors"]): void {
@@ -345,10 +645,11 @@ function addCharacterVoxel(cells: Cell[], ox: number, oz: number, _C: ReturnType
   put(ix, 4, iz, "head");
 }
 
-function addPath(cells: Cell[], style: Style, ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+function addPath(cells: Cell[], style: Style, ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], size?: number): void {
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let i = 0; i < 6; i++) {
+  const span = Math.max(6, Math.round(6 * (size ?? 1)));
+  for (let i = 0; i < span; i++) {
     for (let dx = 0; dx <= 1; dx++) {
       if (style === "voxel") {
         cells.push({ x: ix + dx, z: iz + i, wy: 0.52, unit: "cube", color: "#fff", voxel: "sand", tag: "path" });
@@ -446,6 +747,93 @@ function addPlatformVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<t
   });
 }
 
+function addFloraLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  const leaves: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]];
+  for (const [dx, dz] of leaves) {
+    cells.push({ x: ix + dx, z: iz + dz, wy: plateY(PH), unit: "plate", color: C.leaf, tag: "flora" });
+  }
+  const blooms: Array<[number, number, string]> = [[0, 0, C.bloom], [1, 0, C.petal], [-1, 0, C.bloom], [0, 1, C.petal]];
+  for (const [dx, dz, color] of blooms) {
+    cells.push({ x: ix + dx, z: iz + dz, wy: plateY(PH * 2), unit: "plate", color, tag: "flora" });
+  }
+}
+
+function addFloraVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  cells.push({ x: ix, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "grass", tag: "flora" });
+  cells.push({ x: ix + 1, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "cloth", tag: "flora" });
+  cells.push({ x: ix, z: iz + 1, wy: 0.5, unit: "cube", color: "#fff", voxel: "sand", tag: "flora" });
+}
+
+function addBenchLego(direct: Block[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+  const h = 0.28;
+  const seatY = SEAT_TOP - h / 2;
+  const leg = SEAT_TOP - h;
+  direct.push({ x: ox, y: seatY, z: oz, w: 2.2, h, d: 0.9, color: C.plank, shape: "studded", tag: "seat", order: 0 });
+  direct.push({ x: ox - 0.8, y: leg / 2, z: oz, w: 0.28, h: leg, d: 0.7, color: C.stone, shape: "box", tag: "seat", order: 0 });
+  direct.push({ x: ox + 0.8, y: leg / 2, z: oz, w: 0.28, h: leg, d: 0.7, color: C.stone, shape: "box", tag: "seat", order: 0 });
+}
+
+function addBenchVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  for (const dx of [-1, 0, 1]) {
+    cells.push({ x: ix + dx, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "plank", tag: "seat" });
+  }
+}
+
+function addVehicleLego(direct: Block[], prop: Prop, C: ReturnType<typeof themeByName>["colors"]): void {
+  const start = groundXZ(prop.at);
+  const end = prop.to ? groundXZ(prop.to) : start;
+  const push = (
+    lx: number,
+    y: number,
+    lz: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    wheel: boolean,
+    transparent = false,
+  ) => {
+    direct.push({
+      x: (start.x + end.x) / 2 + lx,
+      y,
+      z: (start.z + end.z) / 2 + lz,
+      w, h, d,
+      color,
+      shape: wheel || transparent ? "box" : "studded",
+      tag: "vehicle",
+      order: 0,
+      rig: wheel ? "wheel" : "body",
+      rootX: start.x,
+      rootZ: start.z,
+      goalX: end.x,
+      goalZ: end.z,
+      localX: lx,
+      localZ: lz,
+      transparent,
+    });
+  };
+  push(0.15, 0.78, 0, 3.4, 0.78, 1.45, C.car, false);
+  push(-0.35, 1.42, 0, 1.55, 0.62, 1.22, C.screen, false, true);
+  for (const lx of [-1.15, 1.15]) {
+    for (const lz of [-0.58, 0.58]) push(lx, 0.3, lz, 0.52, 0.52, 0.32, "#241f1c", true);
+  }
+}
+
+function addVehicleVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  for (const dx of [-1, 0, 1]) {
+    cells.push({ x: ix + dx, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "stone", tag: "vehicle" });
+  }
+  cells.push({ x: ix, z: iz, wy: 1.5, unit: "cube", color: "#fff", voxel: "glass", tag: "vehicle" });
+}
+
 function cellsToVoxels(cells: Cell[]): Block[] {
   const byPos = new Map<string, Block>();
   for (const c of cells) {
@@ -466,7 +854,7 @@ function cellsToLego(cells: Cell[]): Block[] {
   const groups = new Map<string, Cell[]>();
   for (const c of unique.values()) {
     const key = [
-      c.wy.toFixed(3), c.unit, c.color, c.emissive ?? "", c.tag ?? "", c.transparent ? "t" : "",
+      c.wy.toFixed(3), c.unit, c.color, c.emissive ?? "", c.tag ?? "", c.transparent ? "t" : "", c.lamp ?? "",
     ].join("|");
     const list = groups.get(key);
     if (list) list.push(c);
@@ -487,10 +875,12 @@ function cellsToLego(cells: Cell[]): Block[] {
       for (let x = minX; x <= maxX; x++) {
         const id = `${x},${z}`;
         if (!set.has(id) || used.has(id)) continue;
+        const ground = sample.tag === "ground";
+        const wMax = ground ? 48 : TILE.w;
+        const dMax = ground ? 48 : TILE.d;
         let w = 1;
-        while (w < 8 && set.has(`${x + w},${z}`) && !used.has(`${x + w},${z}`)) w++;
+        while (w < wMax && set.has(`${x + w},${z}`) && !used.has(`${x + w},${z}`)) w++;
         let d = 1;
-        const dMax = w === 1 ? 8 : 2;
         while (d < dMax) {
           let ok = true;
           for (let i = 0; i < w; i++) {
@@ -512,6 +902,7 @@ function cellsToLego(cells: Cell[]): Block[] {
           emissive: sample.emissive,
           transparent: sample.transparent,
           tag: sample.tag,
+          lamp: sample.lamp,
           order: 0,
         });
       }
@@ -528,6 +919,65 @@ function assignOrder(blocks: Block[]): void {
   const indexed = blocks.map((b, i) => ({ b, i }));
   indexed.sort((p, q) => p.b.y - q.b.y || p.b.z - q.b.z || p.b.x - q.b.x || p.i - q.i);
   indexed.forEach((p, order) => { p.b.order = order; });
+}
+
+/**
+ * Walls fall as pairs, bottom to top, in the first part of the build.
+ * Each roof layer then sweeps left to right. The sweep is longer than the
+ * fall, so the near edge has landed while the far edge is still in the air.
+ */
+function assignDelays(blocks: Block[]): void {
+  const buildable = blocks.filter((b) => b.tag !== "ground" && b.tag !== "character" && b.tag !== "text");
+  const walls = buildable.filter((b) => b.tag !== "roof");
+  const roofs = buildable.filter((b) => b.tag === "roof");
+  const courses = new Map<number, Block[]>();
+  for (const block of walls) {
+    const key = Math.round(block.y * 8);
+    const list = courses.get(key);
+    if (list) list.push(block);
+    else courses.set(key, [block]);
+  }
+  const keys = [...courses.keys()].sort((a, b) => a - b);
+  const events: Array<{ block: Block; slot: number }> = [];
+  let slot = 0;
+  for (const key of keys) {
+    const list = courses.get(key)!;
+    list.sort((a, b) => a.x - b.x || a.z - b.z);
+    for (let i = 0; i < list.length; i += 2) {
+      events.push({ block: list[i], slot });
+      if (list[i + 1]) events.push({ block: list[i + 1], slot });
+      slot += 1;
+    }
+    slot += 0.45;
+  }
+  const wallSlots = Math.max(slot, 1);
+  for (const event of events) event.block.delay = (event.slot / wallSlots) * 0.32;
+  const roofCourses = new Map<number, Block[]>();
+  for (const block of roofs) {
+    const key = Math.round(block.y * 8);
+    const list = roofCourses.get(key);
+    if (list) list.push(block);
+    else roofCourses.set(key, [block]);
+  }
+  const roofKeys = [...roofCourses.keys()].sort((a, b) => a - b);
+  roofKeys.forEach((key, index) => {
+    const list = roofCourses.get(key)!;
+    const minX = Math.min(...list.map((block) => block.x));
+    const maxX = Math.max(...list.map((block) => block.x));
+    const minZ = Math.min(...list.map((block) => block.z));
+    const maxZ = Math.max(...list.map((block) => block.z));
+    const spanX = Math.max(0.001, maxX - minX);
+    const spanZ = Math.max(0.001, maxZ - minZ);
+    const band = 0.64 / Math.max(roofKeys.length, 1);
+    for (const block of list) {
+      const along = ((block.x - minX) / spanX) * 0.82 + ((block.z - minZ) / spanZ) * 0.18;
+      block.delay = 0.32 + index * band + along * band * 0.92;
+    }
+  });
+  for (const block of blocks) {
+    if (block.tag === "character") block.delay = 0.12;
+    else if (block.delay === undefined) block.delay = 0;
+  }
 }
 
 function mulberry32(seed: number): () => number {

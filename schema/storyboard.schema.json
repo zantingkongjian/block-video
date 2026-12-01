@@ -5,12 +5,12 @@
   "description": "Compact storyboard. An optional LLM emits only this JSON. The renderer never asks an LLM to write graphics code.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["v", "shots"],
+  "required": ["v", "shots", "change"],
   "properties": {
     "v": { "const": 1 },
     "title": { "type": "string", "maxLength": 40 },
     "style": { "enum": ["lego", "voxel"], "default": "lego" },
-    "theme": { "enum": ["ink", "paper", "dusk", "studio"], "default": "ink" },
+    "theme": { "enum": ["ink", "paper", "dusk", "studio", "morning", "overcast"], "default": "ink" },
     "aspect": { "enum": ["portrait", "landscape"], "default": "portrait" },
     "voice": { "type": "string", "default": "zh-CN-YunxiNeural" },
     "rate": { "type": "string", "default": "+0%" },
@@ -18,6 +18,12 @@
     "width": { "type": "integer", "minimum": 160, "maximum": 3840 },
     "height": { "type": "integer", "minimum": 160, "maximum": 3840 },
     "seed": { "type": "integer" },
+    "change": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 80,
+      "description": "One sentence: who encounters what, therefore what the picture does. Must include 所以. See docs/quality.md."
+    },
     "shots": {
       "type": "array",
       "minItems": 1,
@@ -31,7 +37,7 @@
       "additionalProperties": false,
       "required": ["say", "scene"],
       "properties": {
-        "say": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "say": { "type": "string", "minLength": 1, "maxLength": 240 },
         "durationHint": {
           "type": "number",
           "minimum": 0.4,
@@ -47,7 +53,7 @@
       "additionalProperties": false,
       "properties": {
         "move": {
-          "enum": ["dolly-in", "dolly-out", "orbit", "crane", "static"],
+          "enum": ["dolly-in", "dolly-out", "orbit", "crane", "static", "reveal"],
           "default": "orbit"
         },
         "orbitDeg": {
@@ -61,6 +67,34 @@
           "minimum": 0.7,
           "maximum": 1.4,
           "description": "Distance multiplier at the end of a dolly. 0.92 is a gentle push-in."
+        },
+        "path": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Eased camera beats. The renderer blends them. No hard cuts.",
+          "items": { "$ref": "#/$defs/cameraBeat" }
+        }
+      }
+    },
+    "cameraBeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "move", "motivation"],
+      "properties": {
+        "at": { "type": "number", "minimum": 0, "maximum": 1 },
+        "move": { "enum": ["establish", "follow", "close", "glance"] },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[a-z]+$"
+        },
+        "tightness": { "type": "number", "minimum": 0.4, "maximum": 1.6 },
+        "motivation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "description": "Why the camera is on this beat. One short phrase."
         }
       }
     },
@@ -69,7 +103,7 @@
       "additionalProperties": false,
       "properties": {
         "animation": {
-          "enum": ["build", "hold", "collapse", "explode"],
+          "enum": ["build", "hold", "collapse", "explode", "play"],
           "default": "hold"
         },
         "seed": { "type": "integer" },
@@ -82,8 +116,32 @@
           "type": "string",
           "maxLength": 20000,
           "description": "Raw LDraw text. Known parts (3001.dat, 3003.dat, plates, …) become procedural studded bricks without the parts library. With --ldraw pointing at an official library, three.js LDrawLoader is tried first."
+        },
+        "beats": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Fractions of the shot for animation play. Each pair is [start, end].",
+          "properties": {
+            "build": { "$ref": "#/$defs/beat" },
+            "walk": { "$ref": "#/$defs/beat" },
+            "lightsOn": { "$ref": "#/$defs/beat" },
+            "lightsOut": { "$ref": "#/$defs/beat" }
+          }
+        },
+        "light": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "description": "Sky samples across the shot. One theme holds. Several blend in order, driven by the shot clock.",
+          "items": { "enum": ["ink", "paper", "dusk", "studio", "morning", "overcast"] }
         }
       }
+    },
+    "beat": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "minItems": 2,
+      "maxItems": 2
     },
     "prop": {
       "type": "object",
@@ -91,7 +149,7 @@
       "required": ["kind"],
       "properties": {
         "kind": {
-          "enum": ["ground", "house", "tower", "tree", "character", "text", "platform", "path", "water", "hill"]
+          "enum": ["ground", "house", "tower", "tree", "character", "text", "platform", "path", "water", "hill", "vehicle", "flora", "seat"]
         },
         "at": {
           "description": "[x, z] on the ground, or [x, y, z]. Units are studs / blocks. +z faces the camera.",
@@ -105,7 +163,28 @@
         "text": { "type": "string", "minLength": 1, "maxLength": 8 },
         "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6})$" },
         "roof": { "type": "string", "pattern": "^#([0-9a-fA-F]{6})$" },
-        "facing": { "type": "number", "description": "Yaw in degrees. 0 faces +z (the camera)." }
+        "facing": { "type": "number", "description": "Yaw in degrees. 0 faces +z (the camera)." },
+        "to": {
+          "description": "Walk target for a character, [x, z] or [x, y, z]. Used by play and hold.",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 3
+        },
+        "asset": {
+          "description": "Library id. Omitted props use the default asset for kind.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "pose": { "enum": ["stand", "sit"] },
+        "outfit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[a-z0-9-]+$"
+        }
       }
     }
   }

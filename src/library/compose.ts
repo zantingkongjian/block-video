@@ -1,4 +1,4 @@
-import type { Animation, Beats, CameraBeat, CameraMove, CameraSpec, Prop, Style, ThemeName } from "../types.js";
+import type { Animation, Beats, CameraBeat, CameraSpec, Prop, Style, ThemeName } from "../types.js";
 import { OPEN_WALK, PLAY_BEATS, ROUTES, assetById } from "./catalog.js";
 
 export interface Arc {
@@ -87,7 +87,7 @@ export function composeArc(text: string): Arc {
     props,
     animation: "play",
     beats: PLAY_BEATS,
-    camera: cameraForProps(props, "play"),
+    camera: cameraForProps(props, "play", text),
     theme,
     style,
   };
@@ -112,7 +112,7 @@ export interface Stroll {
   props: Prop[];
   theme: ThemeName;
   light: ThemeName[];
-  camera: { move: CameraMove; orbitDeg: number; path: CameraBeat[] };
+  camera: CameraSpec;
   style?: Style;
 }
 
@@ -162,12 +162,7 @@ export function composeStroll(text: string): Stroll {
     props,
     theme,
     light,
-    camera: strollCamera({
-      car: has(text, /车|汽车|开车/),
-      sitter: has(text, /说话|聊天|交谈|有人|别人|朋友/) && has(text, /凳|椅|长椅|坐下|休息|饭后/),
-      tree: has(text, /树|林|森/),
-      flora: has(text, /花|草/),
-    }),
+    camera: cameraForProps(props, "hold", text),
     style,
   };
 }
@@ -204,79 +199,83 @@ export function flagsForProps(props: Prop[], animation?: Animation): SceneCamera
   };
 }
 
-/**
- * Default camera for any scene. One continuous ease, with a detail beat
- * on whatever the props actually contain.
- */
-export function cameraForProps(props: Prop[], animation?: Animation, brief = false): CameraSpec {
-  const flags = flagsForProps(props, animation);
-  const details: CameraBeat[] = [];
-  if (flags.build && flags.house) details.push({ at: 0, move: "glance", subject: "house" });
-  if (flags.car) details.push({ at: 0, move: "glance", subject: "car" });
-  if (flags.sitter) details.push({ at: 0, move: "close", subject: "sitter" });
-  if (flags.tower) details.push({ at: 0, move: "glance", subject: "tower" });
-  if (flags.walker) details.push({ at: 0, move: "follow", subject: "walker" });
-  if (flags.tree && flags.flora) details.push({ at: 0, move: "glance", subject: "grove" });
-  else if (flags.tree) details.push({ at: 0, move: "glance", subject: "tree" });
-  else if (flags.flora) details.push({ at: 0, move: "glance", subject: "flora" });
-  if (flags.knee) details.push({ at: 0, move: "close", subject: "knee" });
-  else if (flags.walker) details.push({ at: 0, move: "close", subject: "walker" });
-  if (flags.lamp) details.push({ at: 0, move: "close", subject: "lamp" });
-  else if (flags.podium && !details.length) details.push({ at: 0, move: "glance", subject: "podium" });
-  if (!details.length) details.push({ at: 0, move: "glance", subject: "scene" });
-  if (brief) {
-    const one = details.find((beat) => beat.move === "close" || beat.move === "glance") ?? details[0];
-    details.length = 0;
-    if (one) details.push(one);
-  } else if (details.length > 4) {
-    const rank = (beat: CameraBeat) => {
-      if (beat.subject === "knee" || beat.subject === "sitter" || beat.subject === "lamp") return 0;
-      if (beat.move === "close") return 1;
-      if (beat.subject === "house" || beat.subject === "car") return 2;
-      if (beat.move === "follow") return 3;
-      return 4;
-    };
-    const keep = new Set(
-      details.map((beat, index) => ({ index, rank: rank(beat) }))
-        .sort((a, b) => a.rank - b.rank || a.index - b.index)
-        .slice(0, 4)
-        .map((item) => item.index),
-    );
-    const kept = details.filter((_, index) => keep.has(index));
-    details.length = 0;
-    details.push(...kept);
-  }
-  const start = 0.16;
-  const end = 0.86;
-  details.forEach((beat, index) => {
-    beat.at = details.length === 1
-      ? 0.5
-      : Math.round((start + (end - start) * (index / (details.length - 1))) * 100) / 100;
-  });
-  const path: CameraBeat[] = [
-    { at: 0, move: "establish", subject: "scene" },
-    ...details,
-    { at: 1, move: "establish", subject: "scene", tightness: 1.06 },
-  ];
-  return { move: "reveal", orbitDeg: 8, path };
+interface Motive {
+  move: "glance" | "close";
+  subject: string;
+  motivation: string;
+  /** Where the reason shows up in the copy. Earlier lines happen first. */
+  at: number;
 }
 
-/** Motivated path for one outdoor walk. Times line up with a typical reading of the lines. */
-export function strollCamera(flags: { car: boolean; sitter: boolean; tree: boolean; flora: boolean }): Stroll["camera"] {
-  const path: CameraBeat[] = [
-    { at: 0, move: "establish", subject: "scene" },
-  ];
-  if (flags.car) {
-    path.push({ at: 0.16, move: "glance", subject: "car" });
-    path.push({ at: 0.24, move: "follow", subject: "car" });
+/** At most two looks, and only when the copy names them. A knee is not one of them. */
+function motivesFor(text: string, flags: SceneCameraFlags): Motive[] {
+  const found: Motive[] = [];
+  const at = (re: RegExp) => {
+    const hit = re.exec(text);
+    return hit ? hit.index : text.length;
+  };
+  if (/说话|聊天|交谈/.test(text) && flags.sitter) {
+    found.push({ move: "close", subject: "sitter", motivation: "有人在说话", at: at(/说话|聊天|交谈/) });
   }
-  if (flags.sitter) path.push({ at: 0.34, move: "close", subject: "sitter" });
-  path.push({ at: 0.46, move: "follow", subject: "walker" });
-  if (flags.tree && flags.flora) path.push({ at: 0.56, move: "glance", subject: "grove" });
-  else if (flags.tree) path.push({ at: 0.56, move: "glance", subject: "tree" });
-  else if (flags.flora) path.push({ at: 0.56, move: "glance", subject: "flora" });
-  path.push({ at: 0.65, move: "close", subject: "knee" });
-  path.push({ at: 0.8, move: "follow", subject: "walker" });
-  path.push({ at: 1, move: "establish", subject: "scene", tightness: 1.08 });
-  return { move: "reveal", orbitDeg: 8, path };
+  if (/灭了|这一盏/.test(text) && flags.lamp) {
+    found.push({ move: "glance", subject: "lamp", motivation: "只留这一盏", at: at(/灭了|这一盏/) });
+  } else if (/灯|盏/.test(text) && flags.lamp) {
+    found.push({ move: "glance", subject: "house", motivation: "灯还亮着", at: at(/灯|盏/) });
+  }
+  if (/车|汽车|开车/.test(text) && flags.car) {
+    found.push({ move: "glance", subject: "car", motivation: "文案说到车", at: at(/车|汽车|开车/) });
+  }
+  if (/塔/.test(text) && flags.tower) {
+    found.push({ move: "glance", subject: "tower", motivation: "文案说到塔", at: at(/塔/) });
+  }
+  if (/看一眼|看一/.test(text) && (flags.tree || flags.flora)) {
+    const subject = flags.tree && flags.flora ? "grove" : flags.tree ? "tree" : "flora";
+    found.push({ move: "glance", subject, motivation: "文案让看一眼", at: at(/看一眼|看一/) });
+  }
+  found.sort((a, b) => a.at - b.at);
+  return found.slice(0, 2);
+}
+
+/**
+ * Default camera for every planner. The shot holds on the scene or the
+ * walker. A closer beat is added only when the copy gives a reason, then
+ * the camera returns and stays.
+ */
+export function cameraForProps(props: Prop[], animation?: Animation, text = "", brief = false): CameraSpec {
+  const flags = flagsForProps(props, animation);
+  const spineMove: CameraBeat["move"] = flags.walker ? "follow" : "establish";
+  const spineSubject = flags.walker ? "walker" : "scene";
+  const spineWhy = flags.walker ? "跟着走路的人" : "先把这一片看清";
+  const look = motivesFor(text, flags).slice(0, brief ? 1 : 2);
+  const spine = (at: number, why = spineWhy): CameraBeat => ({
+    at,
+    move: spineMove,
+    subject: spineSubject,
+    motivation: why,
+  });
+  const path: CameraBeat[] = [spine(0)];
+  if (!look.length) {
+    path.push(spine(1));
+  } else if (look.length === 1) {
+    const beat = look[0];
+    const late = beat.at > text.length * 0.55;
+    const seen: CameraBeat = { at: late ? 0.46 : 0.3, move: beat.move, subject: beat.subject, motivation: beat.motivation };
+    const held: CameraBeat = { ...seen, at: late ? 0.78 : 0.5 };
+    path.push(spine(late ? 0.2 : 0.12));
+    path.push(seen);
+    path.push(held);
+    path.push(spine(late ? 0.92 : 0.66, "看完回到原来的画面"));
+    path.push(spine(1));
+  } else {
+    const [first, second] = look;
+    path.push(spine(0.1));
+    path.push({ at: 0.2, move: first.move, subject: first.subject, motivation: first.motivation });
+    path.push({ at: 0.34, move: first.move, subject: first.subject, motivation: first.motivation });
+    path.push(spine(0.46, "看完回到原来的画面"));
+    path.push({ at: 0.58, move: second.move, subject: second.subject, motivation: second.motivation });
+    path.push({ at: 0.74, move: second.move, subject: second.subject, motivation: second.motivation });
+    path.push(spine(0.88, "看完回到原来的画面"));
+    path.push(spine(1));
+  }
+  return { move: "static", orbitDeg: 0, path };
 }

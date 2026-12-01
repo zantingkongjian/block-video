@@ -193,6 +193,26 @@ export function evaluateScene(board: Storyboard): Check[] {
         `镜头单帧平移 ${maxMove.toFixed(3)} 凸点（上限 ${CAMERA_LIMITS.stepStuds}），转角 ${maxTurn.toFixed(3)} 弧度（上限 ${CAMERA_LIMITS.turnRad}）`,
         { value: Number(maxMove.toFixed(4)) },
       ));
+      const why = cameraPath.filter((beat) => !beat.motivation || beat.motivation.trim().length < 2);
+      checks.push(check(
+        `shot${index}.camera-why`,
+        why.length === 0,
+        why.length ? `有 ${why.length} 个镜头点没有写原因` : "每个镜头点都写了原因",
+      ));
+      let moving = 0;
+      prev = pathPose(scene.blocks, cameraPath, 0, dur, aspect, mode, shot.scene.beats);
+      for (let i = 1; i <= frames; i++) {
+        const pose = pathPose(scene.blocks, cameraPath, (dur * i) / frames, dur, aspect, mode, shot.scene.beats);
+        if (cameraStep(prev, pose).move > CAMERA_LIMITS.movingStep) moving += 1;
+        prev = pose;
+      }
+      const share = moving / frames;
+      checks.push(check(
+        `shot${index}.camera-hold`,
+        share <= CAMERA_LIMITS.movingFrameShare,
+        `镜头有 ${(share * 100).toFixed(0)}% 的帧在明显移动（上限 ${(CAMERA_LIMITS.movingFrameShare * 100).toFixed(0)}%）`,
+        { value: Number(share.toFixed(3)) },
+      ));
       for (const beat of cameraPath) {
         if (beat.move !== "close" && beat.move !== "glance" && beat.move !== "follow") continue;
         if (!beat.subject || beat.subject === "scene") continue;
@@ -212,10 +232,18 @@ export function evaluateScene(board: Storyboard): Check[] {
           continue;
         }
         const need = beat.move === "close" ? CAMERA_LIMITS.closeFraction : CAMERA_LIMITS.glanceFraction;
+        const cap = beat.move === "close" ? CAMERA_LIMITS.closeMaxFraction : CAMERA_LIMITS.glanceMaxFraction;
+        const framed = view.inFront
+          && view.height >= need
+          && view.height <= cap
+          && bottom >= CAMERA_LIMITS.subtitleBand
+          && view.maxY <= 1.02
+          && view.minX >= -1.02
+          && view.maxX <= 1.02;
         checks.push(check(
           `shot${index}.${beat.move}-${beat.subject}`,
-          view.inFront && view.height >= need && bottom >= CAMERA_LIMITS.subtitleBand && view.maxY <= 1.45 && view.minX >= -1.35 && view.maxX <= 1.35,
-          `${beat.subject} 占画面高度 ${(view.height * 100).toFixed(0)}%（至少 ${(need * 100).toFixed(0)}%），底边在 ${(bottom * 100).toFixed(0)}%`,
+          framed,
+          `${beat.subject} 占画面高度 ${(view.height * 100).toFixed(0)}%（${(need * 100).toFixed(0)}% 到 ${(cap * 100).toFixed(0)}%），底边在 ${(bottom * 100).toFixed(0)}%`,
           { value: Number(view.height.toFixed(3)) },
         ));
       }

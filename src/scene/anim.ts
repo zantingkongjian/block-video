@@ -128,7 +128,7 @@ export function placement(
 
   if (mode === "play") {
     if (block.tag === "character") return characterPlacement(block, t, duration, mode, beats);
-    if (block.tag === "ground" || block.tag === "text") return rest(block);
+    if (block.tag === "ground" || block.tag === "text" || block.tag === "scenery") return rest(block);
     const resolved = resolveBeats(beats);
     const span = Math.max(0.4, (resolved.build1 - resolved.build0) * duration);
     const start = resolved.build0 * duration + (block.delay ?? 0) * span;
@@ -136,7 +136,7 @@ export function placement(
   }
 
   if (mode === "build") {
-    if (block.tag === "ground") return rest(block);
+    if (block.tag === "ground" || block.tag === "scenery") return rest(block);
     const span = Math.max(0.45, duration * 0.62);
     const start = (block.delay ?? block.order / Math.max(count - 1, 1)) * span;
     return drop(block, t, start);

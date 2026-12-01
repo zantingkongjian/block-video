@@ -218,7 +218,16 @@ function formatOf(board: Storyboard, flags: Flags): { width: number; height: num
 async function main(): Promise<void> {
   const { cmd, input, flags } = readFlags(process.argv.slice(2));
   if (cmd === "library") {
-    console.log(JSON.stringify({ assets: ASSETS, animations: ANIMATIONS }, null, 2));
+    const primitives = ASSETS.filter((asset) => asset.layer === "primitive").length;
+    const kits = ASSETS.filter((asset) => asset.layer === "kit").length;
+    console.log(JSON.stringify({
+      count: ASSETS.length,
+      primitives,
+      kits,
+      note: "颜色和服装变体不算新零件。动画列在 animations，不计入 count。不足 200 是有意的：多放零件会拖慢软件渲染。见 docs/library.md。",
+      items: ASSETS.map((asset) => ({ id: asset.id, layer: asset.layer, label: asset.label, summary: asset.summary })),
+      animations: ANIMATIONS,
+    }, null, 2));
     return;
   }
   if (!input) throw new Error("缺少输入文件");

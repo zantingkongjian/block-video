@@ -12,54 +12,62 @@
       "say": "旁边有什么声音，听一听就行。也许是车开过去，也许是有人在说话。眼前要是有阳光，有大树，有花草，看一眼。阴天也能走，不一定非要天气很好才出门。早上走也行，晚上走也行，饭后走走也行。",
       "durationHint": 20,
       "camera": {
-        "move": "reveal",
-        "orbitDeg": 8,
+        "move": "static",
+        "orbitDeg": 0,
         "path": [
           {
             "at": 0,
-            "move": "establish",
-            "subject": "scene"
-          },
-          {
-            "at": 0.16,
-            "move": "glance",
-            "subject": "car"
-          },
-          {
-            "at": 0.24,
             "move": "follow",
-            "subject": "car"
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.1,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.2,
+            "move": "glance",
+            "subject": "car",
+            "motivation": "文案说到车"
           },
           {
             "at": 0.34,
-            "move": "close",
-            "subject": "sitter"
+            "move": "glance",
+            "subject": "car",
+            "motivation": "文案说到车"
           },
           {
             "at": 0.46,
             "move": "follow",
-            "subject": "walker"
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
           },
           {
-            "at": 0.56,
-            "move": "glance",
-            "subject": "grove"
-          },
-          {
-            "at": 0.65,
+            "at": 0.58,
             "move": "close",
-            "subject": "knee"
+            "subject": "sitter",
+            "motivation": "有人在说话"
           },
           {
-            "at": 0.8,
+            "at": 0.74,
+            "move": "close",
+            "subject": "sitter",
+            "motivation": "有人在说话"
+          },
+          {
+            "at": 0.88,
             "move": "follow",
-            "subject": "walker"
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
           },
           {
             "at": 1,
-            "move": "establish",
-            "subject": "scene",
-            "tightness": 1.08
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           }
         ]
       },
@@ -157,5 +165,6 @@
         ]
       }
     }
-  ]
+  ],
+  "change": "人遇见开过的车、坐着说话的人，所以镜头只在新信息出现时动一下，其余停着看。"
 }

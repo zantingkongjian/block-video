@@ -12,39 +12,44 @@
       "say": "天黑了。砖一块一块落下，小屋亮了起来。他走到门口停下。最后，只灭了这一盏。",
       "durationHint": 8.4,
       "camera": {
-        "move": "reveal",
-        "orbitDeg": 8,
+        "move": "static",
+        "orbitDeg": 0,
         "path": [
           {
             "at": 0,
-            "move": "establish",
-            "subject": "scene"
-          },
-          {
-            "at": 0.16,
-            "move": "glance",
-            "subject": "house"
-          },
-          {
-            "at": 0.39,
             "move": "follow",
-            "subject": "walker"
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           },
           {
-            "at": 0.63,
-            "move": "close",
-            "subject": "walker"
+            "at": 0.2,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           },
           {
-            "at": 0.86,
-            "move": "close",
-            "subject": "lamp"
+            "at": 0.46,
+            "move": "glance",
+            "subject": "lamp",
+            "motivation": "只留这一盏"
+          },
+          {
+            "at": 0.78,
+            "move": "glance",
+            "subject": "lamp",
+            "motivation": "只留这一盏"
+          },
+          {
+            "at": 0.92,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
           },
           {
             "at": 1,
-            "move": "establish",
-            "subject": "scene",
-            "tightness": 1.06
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           }
         ]
       },
@@ -105,5 +110,6 @@
         ]
       }
     }
-  ]
+  ],
+  "change": "人遇见灭掉的那一盏，所以镜头只在新信息出现时动一下，其余停着看。"
 }

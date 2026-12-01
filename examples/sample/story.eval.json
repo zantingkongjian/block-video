@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "video": "examples/sample/story.mp4",
-  "summary": "eval: PASS  34 项通过，0 项警告，3 项不自动判分\n[pass] stability.shot0.roof-tiles  屋顶 142 块，都不大于 2×1\n[pass] stability.shot0.tree  树没有插进屋子、屋顶或塔\n[pass] stability.shot0.clip  角色没有穿墙\n[pass] stability.shot0.visible  角色全程在\n[pass] stability.shot0.jump  单帧最大位移 0.110 凸点，上限 0.25\n[pass] stability.shot0.walk-length  走路 4.50 凸点，至少 3\n[pass] stability.shot0.foot  支撑脚在一步内的漂移 0.0000 凸点，上限 0.08\n[pass] stability.shot0.walk-happens  走步窗口内移动 4.50 / 4.50 凸点\n[pass] stability.shot0.build  开场未落地 260 块，结束时仍藏着 0 块\n[pass] stability.shot0.camera-move  镜头单帧平移 2.131 凸点（上限 2.4），转角 0.009 弧度（上限 0.25）\n[pass] stability.shot0.glance-house  house 占画面高度 38%（至少 12%），底边在 33%\n[pass] stability.shot0.follow-walker  walker 在 0.39 处画面中心偏移 x -0.02 y 0.03\n[pass] stability.shot0.close-walker  walker 占画面高度 65%（至少 22%），底边在 25%\n[pass] stability.shot0.close-lamp  lamp 占画面高度 39%（至少 22%），底边在 34%\n[pass] stability.shot0.lights-on  窗灯亮起时 glow 1.00\n[pass] stability.shot0.lights-off  灭灯后 fade 0.00，其余窗 1.00\n[pass] stability.file  大小 5190156 字节，时长 9.667s\n[pass] stability.duration  文件 9.667s，报告 9.667s，容差 0.15s\n[pass] picture.codec  h264 yuv420p。yuv420p 与 yuvj420p 都是 4:2:0；后者是 JPEG 全幅标记\n[pass] picture.audio  aac 48000\n[pass] picture.size  1080×1920，期望 1080×1920\n[pass] picture.fps  30.000 fps，期望 30\n[pass] picture.colorspace  bt709\n[pass] picture.crf  crf 18，上限 18\n[pass] efficiency.tokens  规则或分镜路径 token 为 0\n[pass] efficiency.time  161.3s，目标 300s，硬上限 520s\n[pass] picture.loudness  I -16.5 LUFS（-23 到 -12），peak -1.5 dBFS\n[pass] picture.black  最暗 33.2\n[pass] picture.frozen  最长相同帧 1，上限 15。从 0.00s 起的静止如果落在结尾 0.8s 里则放过\n[pass] picture.subtitles  字幕离底边最近 429px，至少 384px（画面高度的 0.2，目标 0.22）\n[pass] script.cue-text  烧录字符串和口播一致\n[pass] script.cue-time  5/5 条落在成片时间里\n[pass] script.cue-cover  字幕从 0.42s 到 8.79s，跨度 8.38s\n[pass] stability.determinism  同一时刻两帧 checksum 430664 一致（draft 360×640）\n[manual] script.note-1  烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。\n[manual] script.note-2  经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。\n[manual] script.note-3  窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。",
+  "video": "/agent/repos/block-video/examples/sample/story.mp4",
+  "summary": "eval: PASS  39 项通过，0 项警告，4 项不自动判分\n[pass] stability.shot0.roof-tiles  屋顶 142 块，都不大于 2×1\n[pass] stability.shot0.tree  树没有插进屋子、屋顶或塔\n[pass] stability.shot0.clip  角色没有穿墙\n[pass] stability.shot0.visible  角色全程在\n[pass] stability.shot0.jump  单帧最大位移 0.110 凸点，上限 0.25\n[pass] stability.shot0.walk-length  走路 4.50 凸点，至少 3\n[pass] stability.shot0.foot  支撑脚在一步内的漂移 0.0000 凸点，上限 0.08\n[pass] stability.shot0.walk-happens  走步窗口内移动 4.50 / 4.50 凸点\n[pass] stability.shot0.build  开场未落地 260 块，结束时仍藏着 0 块\n[pass] stability.shot0.camera-move  镜头单帧平移 0.551 凸点（上限 1.8），转角 0.004 弧度（上限 0.14）\n[pass] stability.shot0.camera-why  每个镜头点都写了原因\n[pass] stability.shot0.camera-hold  镜头有 29% 的帧在明显移动（上限 42%）\n[pass] stability.shot0.follow-walker  walker 在 0.00 处画面中心偏移 x -0.00 y -0.00\n[pass] stability.shot0.follow-walker  walker 在 0.20 处画面中心偏移 x -0.00 y -0.00\n[pass] stability.shot0.glance-lamp  lamp 占画面高度 30%（12% 到 70%），底边在 36%\n[pass] stability.shot0.glance-lamp  lamp 占画面高度 30%（12% 到 70%），底边在 36%\n[pass] stability.shot0.follow-walker  walker 在 0.92 处画面中心偏移 x -0.00 y -0.00\n[pass] stability.shot0.follow-walker  walker 在 1.00 处画面中心偏移 x -0.00 y -0.00\n[pass] stability.shot0.lights-on  窗灯亮起时 glow 1.00\n[pass] stability.shot0.lights-off  灭灯后 fade 0.00，其余窗 1.00\n[pass] stability.file  大小 4096548 字节，时长 9.667s\n[pass] stability.duration  文件 9.667s，报告 9.667s，容差 0.15s\n[pass] picture.codec  h264 yuv420p。yuv420p 与 yuvj420p 都是 4:2:0；后者是 JPEG 全幅标记\n[pass] picture.audio  aac 48000\n[pass] picture.size  1080×1920，期望 1080×1920\n[pass] picture.fps  30.000 fps，期望 30\n[pass] picture.colorspace  bt709\n[pass] picture.crf  crf 18，上限 18\n[pass] efficiency.tokens  规则或分镜路径 token 为 0\n[pass] efficiency.time  173.1s，目标 300s，硬上限 520s\n[pass] picture.loudness  I -16.5 LUFS（-23 到 -12），peak -1.5 dBFS\n[pass] picture.black  最暗 92.5\n[pass] picture.frozen  最长相同帧 9，上限 15。从 7.23s 起的静止如果落在结尾 0.8s 里则放过\n[pass] picture.subtitles  字幕离底边最近 432px，至少 384px（画面高度的 0.2，目标 0.22）\n[pass] script.change  人遇见灭掉的那一盏，所以镜头只在新信息出现时动一下，其余停着看。\n[pass] script.cue-text  烧录字符串和口播一致\n[pass] script.cue-time  5/5 条落在成片时间里\n[pass] script.cue-cover  字幕从 0.42s 到 8.79s，跨度 8.38s\n[pass] stability.determinism  同一时刻两帧 checksum 206214 一致（draft 360×640）\n[manual] script.note-1  烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。\n[manual] script.note-2  经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。\n[manual] script.note-3  窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。\n[manual] script.note-4  静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。",
   "checks": [
     {
       "id": "shot0.roof-tiles",
@@ -65,35 +65,59 @@
       "id": "shot0.camera-move",
       "category": "stability",
       "status": "pass",
-      "detail": "镜头单帧平移 2.131 凸点（上限 2.4），转角 0.009 弧度（上限 0.25）",
-      "value": 2.1311
+      "detail": "镜头单帧平移 0.551 凸点（上限 1.8），转角 0.004 弧度（上限 0.14）",
+      "value": 0.551
     },
     {
-      "id": "shot0.glance-house",
+      "id": "shot0.camera-why",
       "category": "stability",
       "status": "pass",
-      "detail": "house 占画面高度 38%（至少 12%），底边在 33%",
-      "value": 0.383
+      "detail": "每个镜头点都写了原因"
+    },
+    {
+      "id": "shot0.camera-hold",
+      "category": "stability",
+      "status": "pass",
+      "detail": "镜头有 29% 的帧在明显移动（上限 42%）",
+      "value": 0.294
     },
     {
       "id": "shot0.follow-walker",
       "category": "stability",
       "status": "pass",
-      "detail": "walker 在 0.39 处画面中心偏移 x -0.02 y 0.03"
+      "detail": "walker 在 0.00 处画面中心偏移 x -0.00 y -0.00"
     },
     {
-      "id": "shot0.close-walker",
+      "id": "shot0.follow-walker",
       "category": "stability",
       "status": "pass",
-      "detail": "walker 占画面高度 65%（至少 22%），底边在 25%",
-      "value": 0.647
+      "detail": "walker 在 0.20 处画面中心偏移 x -0.00 y -0.00"
     },
     {
-      "id": "shot0.close-lamp",
+      "id": "shot0.glance-lamp",
       "category": "stability",
       "status": "pass",
-      "detail": "lamp 占画面高度 39%（至少 22%），底边在 34%",
-      "value": 0.394
+      "detail": "lamp 占画面高度 30%（12% 到 70%），底边在 36%",
+      "value": 0.296
+    },
+    {
+      "id": "shot0.glance-lamp",
+      "category": "stability",
+      "status": "pass",
+      "detail": "lamp 占画面高度 30%（12% 到 70%），底边在 36%",
+      "value": 0.296
+    },
+    {
+      "id": "shot0.follow-walker",
+      "category": "stability",
+      "status": "pass",
+      "detail": "walker 在 0.92 处画面中心偏移 x -0.00 y -0.00"
+    },
+    {
+      "id": "shot0.follow-walker",
+      "category": "stability",
+      "status": "pass",
+      "detail": "walker 在 1.00 处画面中心偏移 x -0.00 y -0.00"
     },
     {
       "id": "shot0.lights-on",
@@ -113,7 +137,7 @@
       "id": "file",
       "category": "stability",
       "status": "pass",
-      "detail": "大小 5190156 字节，时长 9.667s"
+      "detail": "大小 4096548 字节，时长 9.667s"
     },
     {
       "id": "duration",
@@ -170,8 +194,8 @@
       "id": "time",
       "category": "efficiency",
       "status": "pass",
-      "detail": "161.3s，目标 300s，硬上限 520s",
-      "value": 161.34,
+      "detail": "173.1s，目标 300s，硬上限 520s",
+      "value": 173.11,
       "threshold": "300/520"
     },
     {
@@ -185,22 +209,28 @@
       "id": "black",
       "category": "picture",
       "status": "pass",
-      "detail": "最暗 33.2"
+      "detail": "最暗 92.5"
     },
     {
       "id": "frozen",
       "category": "picture",
       "status": "pass",
-      "detail": "最长相同帧 1，上限 15。从 0.00s 起的静止如果落在结尾 0.8s 里则放过",
-      "value": 1
+      "detail": "最长相同帧 9，上限 15。从 7.23s 起的静止如果落在结尾 0.8s 里则放过",
+      "value": 9
     },
     {
       "id": "subtitles",
       "category": "picture",
       "status": "pass",
-      "detail": "字幕离底边最近 429px，至少 384px（画面高度的 0.2，目标 0.22）",
-      "value": 429,
+      "detail": "字幕离底边最近 432px，至少 384px（画面高度的 0.2，目标 0.22）",
+      "value": 432,
       "threshold": "384"
+    },
+    {
+      "id": "change",
+      "category": "script",
+      "status": "pass",
+      "detail": "人遇见灭掉的那一盏，所以镜头只在新信息出现时动一下，其余停着看。"
     },
     {
       "id": "cue-text",
@@ -224,8 +254,8 @@
       "id": "determinism",
       "category": "stability",
       "status": "pass",
-      "detail": "同一时刻两帧 checksum 430664 一致（draft 360×640）",
-      "value": 430664
+      "detail": "同一时刻两帧 checksum 206214 一致（draft 360×640）",
+      "value": 206214
     },
     {
       "id": "note-1",
@@ -244,11 +274,18 @@
       "category": "script",
       "status": "manual",
       "detail": "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。"
+    },
+    {
+      "id": "note-4",
+      "category": "script",
+      "status": "manual",
+      "detail": "静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。"
     }
   ],
   "manual": [
     "烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。",
     "经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。",
-    "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。"
+    "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。",
+    "静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。"
   ]
 }

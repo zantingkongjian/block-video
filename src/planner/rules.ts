@@ -1,4 +1,4 @@
-import type { Animation, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
+import type { Animation, Prop, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
 import { cameraForProps, composeArc, composeStroll, isOpenWalk, isShortWalk, propsForSentence } from "../library/compose.js";
 
 const SPLIT = /(?<=[。！？!?])/;
@@ -16,6 +16,23 @@ export function splitSentences(text: string): string[] {
 
 export function normalizeScript(text: string): string {
   return text.replace(/\s+/g, "");
+}
+
+/**
+ * One sentence another client can read without this chat.
+ * Shape: who encounters what, therefore the picture mostly holds.
+ */
+export function changeFor(text: string, props: Prop[]): string {
+  const who = props.some((prop) => prop.kind === "character") ? "人" : "观众";
+  const seen: string[] = [];
+  if (/车|汽车|开车/.test(text)) seen.push("开过的车");
+  if (/说话|聊天|交谈/.test(text)) seen.push("坐着说话的人");
+  if (/塔/.test(text)) seen.push("亮着窗的塔");
+  if (/灭了|这一盏/.test(text)) seen.push("灭掉的那一盏");
+  else if (/灯|盏/.test(text)) seen.push("还亮着的灯");
+  if (/看一眼|看一/.test(text) && /树|花|草/.test(text)) seen.push("树和花");
+  const what = seen.slice(0, 2).join("、") || "这一片积木地方";
+  return `${who}遇见${what}，所以镜头只在新信息出现时动一下，其余停着看。`;
 }
 
 /** Rule planner: no network, no model. Keywords pick a block scene for each sentence. */
@@ -43,6 +60,7 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
       voice: "zh-CN-YunxiNeural",
       rate: "+0%",
       seed: 7,
+      change: changeFor(say, arc.props),
       shots: [shot],
     };
   }
@@ -65,6 +83,7 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
       voice: "zh-CN-YunxiNeural",
       rate: "+0%",
       seed: 7,
+      change: changeFor(say, stroll.props),
       shots: [shot],
     };
   }
@@ -73,7 +92,7 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
     return {
       say,
       durationHint: hintFor(say),
-      camera: cameraForProps(scene.props ?? [], scene.animation, true),
+      camera: cameraForProps(scene.props ?? [], scene.animation, say, true),
       scene,
     };
   });
@@ -86,6 +105,7 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
     voice: "zh-CN-YunxiNeural",
     rate: "+0%",
     seed: 7,
+    change: changeFor(text, shots.flatMap((shot) => shot.scene.props ?? [])),
     shots,
   };
 }

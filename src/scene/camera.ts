@@ -145,12 +145,18 @@ function lerp(a: number, b: number, t: number): number {
 
 /** Per frame at 30fps. A teleport is many times these. */
 export const CAMERA_LIMITS = {
-  stepStuds: 2.4,
-  turnRad: 0.25,
+  stepStuds: 1.8,
+  turnRad: 0.14,
   closeFraction: 0.22,
+  /** A close-up that fills more than this has cropped the subject. */
+  closeMaxFraction: 0.78,
   glanceFraction: 0.12,
+  glanceMaxFraction: 0.7,
   subtitleBand: 0.2,
   followNdc: 0.72,
+  /** Share of frames allowed to be in a real move. The rest should hold. */
+  movingFrameShare: 0.42,
+  movingStep: 0.15,
 } as const;
 
 const KNEE_RIG = new Set(["thigh", "shin", "foot", "knee-ball"]);
@@ -171,7 +177,7 @@ function selectSubject(subject: string | undefined, rest: Block[], posed: Block[
   const want = subject || "scene";
   const source = STATIC_SUBJECT.has(want) ? rest : posed;
   const match = (block: Block): boolean => {
-    if (block.tag === "ground") return false;
+    if (block.tag === "ground" || block.tag === "scenery") return false;
     if (want === "scene") return block.tag !== "vehicle";
     if (want === "walker") return block.tag === "character" && block.goalX !== undefined;
     if (want === "sitter") return block.tag === "character" && block.pose === "sit";
@@ -206,23 +212,17 @@ interface Aim {
   lift: number;
 }
 
-function aimFor(move: CameraBeat["move"], subject: string | undefined): Aim {
-  if (subject === "knee") {
-    return { fov: 32, pad: 1.45, elev: 0.38, yaw: -1.2, minDist: 2.6, maxDist: 3.6, lift: 0.55 };
-  }
-  if (subject === "tree" || subject === "grove") {
-    return { fov: 28, pad: 1.45, elev: 0.3, yaw: 0.74, minDist: 4, maxDist: 80, lift: 0.4 };
-  }
+function aimFor(move: CameraBeat["move"], _subject: string | undefined): Aim {
   if (move === "close") {
-    return { fov: 26, pad: 1.7, elev: 0.22, yaw: 0.74, minDist: 2.8, maxDist: 80, lift: 0.34 };
+    return { fov: 30, pad: 2.4, elev: 0.46, yaw: 0.72, minDist: 6.5, maxDist: 16, lift: 0.18 };
   }
   if (move === "glance") {
-    return { fov: 28, pad: 1.85, elev: 0.26, yaw: 0.72, minDist: 3.6, maxDist: 80, lift: 0.22 };
+    return { fov: 32, pad: 2.25, elev: 0.44, yaw: 0.72, minDist: 9, maxDist: 48, lift: 0.14 };
   }
   if (move === "follow") {
-    return { fov: 30, pad: 2.05, elev: 0.26, yaw: 0.7, minDist: 5.2, maxDist: 80, lift: 0.14 };
+    return { fov: 36, pad: 3.6, elev: 0.36, yaw: 0.72, minDist: 22, maxDist: 46, lift: 0.02 };
   }
-  return { fov: 32, pad: 1.12, elev: 0.32, yaw: 0.7, minDist: 9, maxDist: 90, lift: 0 };
+  return { fov: 34, pad: 1.25, elev: 0.5, yaw: 0.72, minDist: 16, maxDist: 60, lift: 0.04 };
 }
 
 function fitDistance(bounds: Bounds, fov: number, aspect: number, pad: number): number {

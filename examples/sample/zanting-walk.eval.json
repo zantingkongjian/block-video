@@ -1,7 +1,7 @@
 {
   "ok": true,
   "video": "/agent/repos/block-video/examples/sample/zanting-walk.mp4",
-  "summary": "eval: PASS  35 项通过，0 项警告，3 项不自动判分\n[pass] stability.shot0.visible  角色全程在\n[pass] stability.shot0.jump  单帧最大位移 0.024 凸点，上限 0.25\n[pass] stability.shot0.walk-length  走路 5.55 凸点，至少 3\n[pass] stability.shot0.foot  支撑脚在一步内的漂移 0.0000 凸点，上限 0.08\n[pass] stability.shot0.walk-happens  走步窗口内移动 5.55 / 5.55 凸点\n[pass] stability.shot0.clearance  摆动脚中段离地 0.208 凸点，至少 0.15；全程最低 -0.008\n[pass] stability.shot0.knee  膝关节在一步内变化 0.95 弧度，至少 0.4\n[pass] stability.shot0.clearance-mesh  画面里摆动脚离地 0.208，步态函数 0.208\n[pass] stability.shot0.sit  坐下时脚离地 0.000 / 0.000 凸点\n[pass] stability.shot0.camera-move  镜头单帧平移 1.867 凸点（上限 2.4），转角 0.177 弧度（上限 0.25）\n[pass] stability.shot0.glance-car  car 占画面高度 21%（至少 12%），底边在 40%\n[pass] stability.shot0.follow-car  car 在 0.24 处画面中心偏移 x 0.01 y 0.01\n[pass] stability.shot0.close-sitter  sitter 占画面高度 59%（至少 22%），底边在 27%\n[pass] stability.shot0.follow-walker  walker 在 0.46 处画面中心偏移 x 0.00 y 0.05\n[pass] stability.shot0.glance-grove  grove 占画面高度 40%（至少 12%），底边在 34%\n[pass] stability.shot0.close-knee  knee 占画面高度 71%（至少 22%），底边在 26%\n[pass] stability.shot0.follow-walker  walker 在 0.80 处画面中心偏移 x -0.01 y 0.04\n[pass] stability.file  大小 12076079 字节，时长 19.533s\n[pass] stability.duration  文件 19.533s，报告 19.533s，容差 0.15s\n[pass] picture.codec  h264 yuv420p。yuv420p 与 yuvj420p 都是 4:2:0；后者是 JPEG 全幅标记\n[pass] picture.audio  aac 48000\n[pass] picture.size  1080×1920，期望 1080×1920\n[pass] picture.fps  30.000 fps，期望 30\n[pass] picture.colorspace  bt709\n[pass] picture.crf  crf 18，上限 18\n[pass] efficiency.tokens  规则或分镜路径 token 为 0\n[pass] efficiency.time  250.6s，目标 300s，硬上限 520s\n[pass] picture.loudness  I -15.6 LUFS（-23 到 -12），peak -1.4 dBFS\n[pass] picture.black  最暗 80.4\n[pass] picture.frozen  最长相同帧 1，上限 15。从 0.00s 起的静止如果落在结尾 0.8s 里则放过\n[pass] picture.subtitles  字幕离底边最近 429px，至少 384px（画面高度的 0.2，目标 0.22）\n[pass] script.cue-text  烧录字符串和口播一致\n[pass] script.cue-time  13/13 条落在成片时间里\n[pass] script.cue-cover  字幕从 0.42s 到 18.67s，跨度 18.25s\n[pass] stability.determinism  同一时刻两帧 checksum 138700 一致（draft 360×640）\n[manual] script.note-1  烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。\n[manual] script.note-2  经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。\n[manual] script.note-3  窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。",
+  "summary": "eval: PASS  40 项通过，0 项警告，4 项不自动判分\n[pass] stability.shot0.visible  角色全程在\n[pass] stability.shot0.jump  单帧最大位移 0.024 凸点，上限 0.25\n[pass] stability.shot0.walk-length  走路 5.55 凸点，至少 3\n[pass] stability.shot0.foot  支撑脚在一步内的漂移 0.0000 凸点，上限 0.08\n[pass] stability.shot0.walk-happens  走步窗口内移动 5.55 / 5.55 凸点\n[pass] stability.shot0.clearance  摆动脚中段离地 0.208 凸点，至少 0.15；全程最低 -0.008\n[pass] stability.shot0.knee  膝关节在一步内变化 0.95 弧度，至少 0.4\n[pass] stability.shot0.clearance-mesh  画面里摆动脚离地 0.208，步态函数 0.208\n[pass] stability.shot0.sit  坐下时脚离地 0.000 / 0.000 凸点\n[pass] stability.shot0.camera-move  镜头单帧平移 0.277 凸点（上限 1.8），转角 0.002 弧度（上限 0.14）\n[pass] stability.shot0.camera-why  每个镜头点都写了原因\n[pass] stability.shot0.camera-hold  镜头有 20% 的帧在明显移动（上限 42%）\n[pass] stability.shot0.follow-walker  walker 在 0.00 处画面中心偏移 x 0.00 y 0.00\n[pass] stability.shot0.follow-walker  walker 在 0.10 处画面中心偏移 x 0.00 y 0.00\n[pass] stability.shot0.glance-car  car 占画面高度 20%（12% 到 70%），底边在 41%\n[pass] stability.shot0.glance-car  car 占画面高度 20%（12% 到 70%），底边在 41%\n[pass] stability.shot0.follow-walker  walker 在 0.46 处画面中心偏移 x 0.00 y 0.00\n[pass] stability.shot0.close-sitter  sitter 占画面高度 42%（22% 到 78%），底边在 31%\n[pass] stability.shot0.close-sitter  sitter 占画面高度 42%（22% 到 78%），底边在 31%\n[pass] stability.shot0.follow-walker  walker 在 0.88 处画面中心偏移 x 0.00 y 0.00\n[pass] stability.shot0.follow-walker  walker 在 1.00 处画面中心偏移 x 0.00 y 0.00\n[pass] stability.file  大小 13786786 字节，时长 19.533s\n[pass] stability.duration  文件 19.533s，报告 19.533s，容差 0.15s\n[pass] picture.codec  h264 yuv420p。yuv420p 与 yuvj420p 都是 4:2:0；后者是 JPEG 全幅标记\n[pass] picture.audio  aac 48000\n[pass] picture.size  1080×1920，期望 1080×1920\n[pass] picture.fps  30.000 fps，期望 30\n[pass] picture.colorspace  bt709\n[pass] picture.crf  crf 18，上限 18\n[pass] efficiency.tokens  规则或分镜路径 token 为 0\n[pass] efficiency.time  229.1s，目标 300s，硬上限 520s\n[pass] picture.loudness  I -15.6 LUFS（-23 到 -12），peak -1.4 dBFS\n[pass] picture.black  最暗 114.4\n[pass] picture.frozen  最长相同帧 1，上限 15。从 0.00s 起的静止如果落在结尾 0.8s 里则放过\n[pass] picture.subtitles  字幕离底边最近 429px，至少 384px（画面高度的 0.2，目标 0.22）\n[pass] script.change  人遇见开过的车、坐着说话的人，所以镜头只在新信息出现时动一下，其余停着看。\n[pass] script.cue-text  烧录字符串和口播一致\n[pass] script.cue-time  13/13 条落在成片时间里\n[pass] script.cue-cover  字幕从 0.42s 到 18.67s，跨度 18.25s\n[pass] stability.determinism  同一时刻两帧 checksum 632282 一致（draft 360×640）\n[manual] script.note-1  烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。\n[manual] script.note-2  经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。\n[manual] script.note-3  窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。\n[manual] script.note-4  静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。",
   "checks": [
     {
       "id": "shot0.visible",
@@ -69,60 +69,85 @@
       "id": "shot0.camera-move",
       "category": "stability",
       "status": "pass",
-      "detail": "镜头单帧平移 1.867 凸点（上限 2.4），转角 0.177 弧度（上限 0.25）",
-      "value": 1.8667
+      "detail": "镜头单帧平移 0.277 凸点（上限 1.8），转角 0.002 弧度（上限 0.14）",
+      "value": 0.2768
+    },
+    {
+      "id": "shot0.camera-why",
+      "category": "stability",
+      "status": "pass",
+      "detail": "每个镜头点都写了原因"
+    },
+    {
+      "id": "shot0.camera-hold",
+      "category": "stability",
+      "status": "pass",
+      "detail": "镜头有 20% 的帧在明显移动（上限 42%）",
+      "value": 0.195
+    },
+    {
+      "id": "shot0.follow-walker",
+      "category": "stability",
+      "status": "pass",
+      "detail": "walker 在 0.00 处画面中心偏移 x 0.00 y 0.00"
+    },
+    {
+      "id": "shot0.follow-walker",
+      "category": "stability",
+      "status": "pass",
+      "detail": "walker 在 0.10 处画面中心偏移 x 0.00 y 0.00"
     },
     {
       "id": "shot0.glance-car",
       "category": "stability",
       "status": "pass",
-      "detail": "car 占画面高度 21%（至少 12%），底边在 40%",
-      "value": 0.214
+      "detail": "car 占画面高度 20%（12% 到 70%），底边在 41%",
+      "value": 0.195
     },
     {
-      "id": "shot0.follow-car",
+      "id": "shot0.glance-car",
       "category": "stability",
       "status": "pass",
-      "detail": "car 在 0.24 处画面中心偏移 x 0.01 y 0.01"
+      "detail": "car 占画面高度 20%（12% 到 70%），底边在 41%",
+      "value": 0.195
+    },
+    {
+      "id": "shot0.follow-walker",
+      "category": "stability",
+      "status": "pass",
+      "detail": "walker 在 0.46 处画面中心偏移 x 0.00 y 0.00"
     },
     {
       "id": "shot0.close-sitter",
       "category": "stability",
       "status": "pass",
-      "detail": "sitter 占画面高度 59%（至少 22%），底边在 27%",
-      "value": 0.593
+      "detail": "sitter 占画面高度 42%（22% 到 78%），底边在 31%",
+      "value": 0.421
+    },
+    {
+      "id": "shot0.close-sitter",
+      "category": "stability",
+      "status": "pass",
+      "detail": "sitter 占画面高度 42%（22% 到 78%），底边在 31%",
+      "value": 0.421
     },
     {
       "id": "shot0.follow-walker",
       "category": "stability",
       "status": "pass",
-      "detail": "walker 在 0.46 处画面中心偏移 x 0.00 y 0.05"
-    },
-    {
-      "id": "shot0.glance-grove",
-      "category": "stability",
-      "status": "pass",
-      "detail": "grove 占画面高度 40%（至少 12%），底边在 34%",
-      "value": 0.4
-    },
-    {
-      "id": "shot0.close-knee",
-      "category": "stability",
-      "status": "pass",
-      "detail": "knee 占画面高度 71%（至少 22%），底边在 26%",
-      "value": 0.71
+      "detail": "walker 在 0.88 处画面中心偏移 x 0.00 y 0.00"
     },
     {
       "id": "shot0.follow-walker",
       "category": "stability",
       "status": "pass",
-      "detail": "walker 在 0.80 处画面中心偏移 x -0.01 y 0.04"
+      "detail": "walker 在 1.00 处画面中心偏移 x 0.00 y 0.00"
     },
     {
       "id": "file",
       "category": "stability",
       "status": "pass",
-      "detail": "大小 12076079 字节，时长 19.533s"
+      "detail": "大小 13786786 字节，时长 19.533s"
     },
     {
       "id": "duration",
@@ -179,8 +204,8 @@
       "id": "time",
       "category": "efficiency",
       "status": "pass",
-      "detail": "250.6s，目标 300s，硬上限 520s",
-      "value": 250.64,
+      "detail": "229.1s，目标 300s，硬上限 520s",
+      "value": 229.09,
       "threshold": "300/520"
     },
     {
@@ -194,7 +219,7 @@
       "id": "black",
       "category": "picture",
       "status": "pass",
-      "detail": "最暗 80.4"
+      "detail": "最暗 114.4"
     },
     {
       "id": "frozen",
@@ -210,6 +235,12 @@
       "detail": "字幕离底边最近 429px，至少 384px（画面高度的 0.2，目标 0.22）",
       "value": 429,
       "threshold": "384"
+    },
+    {
+      "id": "change",
+      "category": "script",
+      "status": "pass",
+      "detail": "人遇见开过的车、坐着说话的人，所以镜头只在新信息出现时动一下，其余停着看。"
     },
     {
       "id": "cue-text",
@@ -233,8 +264,8 @@
       "id": "determinism",
       "category": "stability",
       "status": "pass",
-      "detail": "同一时刻两帧 checksum 138700 一致（draft 360×640）",
-      "value": 138700
+      "detail": "同一时刻两帧 checksum 632282 一致（draft 360×640）",
+      "value": 632282
     },
     {
       "id": "note-1",
@@ -253,11 +284,18 @@
       "category": "script",
       "status": "manual",
       "detail": "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。"
+    },
+    {
+      "id": "note-4",
+      "category": "script",
+      "status": "manual",
+      "detail": "静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。"
     }
   ],
   "manual": [
     "烧录进去的字没有做 OCR。自动检查核对了将要烧录的字符串，并确认亮字落在底部安全区里。缺字要看静帧。",
     "经典方块人没有膝盖，摆动的脚可以贴地掠过。带膝关节的走路人由自动检查量离地高度。",
-    "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。"
+    "窗灯的亮灭检查的是渲染器共用的灯曲线。画面上那一扇是否读得清楚，要看成片静帧。",
+    "静音看一遍才算数：谁在动，观众因此看见什么新的东西，所以镜头才动。这一项不自动通过。"
   ]
 }

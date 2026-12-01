@@ -2,6 +2,7 @@ import type { Block, ExpandedScene, Prop, SceneSpec, Style, TextMark, ThemeName 
 import { themeByName } from "./palette.js";
 import { ldrawToBlocks } from "./ldraw.js";
 import { OAK, SEAT_TOP, TILE, WALKER, assetById, defaultAssetId, figureRecipe, houseRecipe, outfitById, treeRecipe } from "../library/catalog.js";
+import { kitRecipe, partSize, type KitPiece } from "../library/inventory.js";
 
 interface Cell {
   x: number;
@@ -117,6 +118,7 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
     }
   }
 
+  if (style === "lego" && props.some((prop) => prop.kind === "ground")) dressWorld(cells, direct, C);
   let blocks = style === "voxel" ? cellsToVoxels(cells) : cellsToLego(cells);
   blocks = blocks.concat(direct);
   if (scene?.ldraw) blocks = blocks.concat(ldrawToBlocks(scene.ldraw));
@@ -169,6 +171,89 @@ function clearCharacter(x: number, z: number, houses: Array<{ x: number; z: numb
     else px += (dx >= 0 ? 1 : -1) * (penX + 0.02);
   }
   return { x: px, z: pz };
+}
+
+function shadeHex(hex: string, delta: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number) => Math.max(0, Math.min(255, ((n >> shift) & 255) + delta));
+  return `#${[channel(16), channel(8), channel(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Studded plates past the stage, then a cheap ring of reused kits. Far pieces are a few bricks, not a second city. */
+function dressWorld(cells: Cell[], direct: Block[], C: ReturnType<typeof themeByName>["colors"]): void {
+  const pad = C.pad;
+  const alt = shadeHex(pad, -28);
+  const sand = C.sand;
+  let edgeX = 8;
+  let edgeZ = 8;
+  for (const cell of cells) {
+    if (cell.tag !== "ground") continue;
+    edgeX = Math.max(edgeX, Math.abs(cell.x) + 0.5);
+    edgeZ = Math.max(edgeZ, Math.abs(cell.z) + 0.5);
+  }
+  const reach = 52;
+  const step = 26;
+  const strips: Array<[number, number, number, number]> = [
+    [-reach, reach, edgeZ, reach],
+    [-reach, reach, -reach, -edgeZ],
+    [-reach, -edgeX, -edgeZ, edgeZ],
+    [edgeX, reach, -edgeZ, edgeZ],
+  ];
+  let tile = 0;
+  for (const [x0, x1, z0, z1] of strips) {
+    for (let x = x0; x < x1 - 0.5; x += step) {
+      for (let z = z0; z < z1 - 0.5; z += step) {
+        const w = Math.min(step, x1 - x) - 0.2;
+        const d = Math.min(step, z1 - z) - 0.2;
+        if (w < 4 || d < 4) continue;
+        const band = tile++;
+        const color = band % 5 === 0 ? sand : band % 2 === 0 ? pad : alt;
+        direct.push({
+          x: x + w / 2, y: plateY(0), z: z + d / 2, w, d, h: PH,
+          color, shape: "box", tag: "ground", order: 0,
+        });
+      }
+    }
+  }
+  placeKit(direct, "shed", 24, -18, C);
+  placeKit(direct, "shed", -26, -14, C);
+  placeKit(direct, "sapling", 10, -20, C);
+  placeKit(direct, "sapling", -14, -22, C);
+  placeKit(direct, "hedge", 18, 16, C);
+  placeKit(direct, "lamp-post", -8, -16, C);
+  placeKit(direct, "low-wall", 6, 18, C);
+  placeKit(direct, "bollard", 16, -8, C);
+}
+
+function placeKit(
+  direct: Block[],
+  id: string,
+  x: number,
+  z: number,
+  C: ReturnType<typeof themeByName>["colors"],
+): void {
+  const recipe = kitRecipe(id);
+  if (!recipe) return;
+  for (const piece of recipe) {
+    const size = partSize(piece.part);
+    if (!size) continue;
+    direct.push({
+      x: x + piece.dx,
+      y: piece.dy,
+      z: z + piece.dz,
+      w: size.w,
+      d: size.d,
+      h: size.h,
+      color: inkOf(piece, C),
+      shape: size.shape,
+      tag: "scenery",
+      order: 0,
+    });
+  }
+}
+
+function inkOf(piece: KitPiece, C: ReturnType<typeof themeByName>["colors"]): string {
+  return C[piece.ink];
 }
 
 function addGround(cells: Cell[], style: Style, ox: number, oz: number, size: number, C: ReturnType<typeof themeByName>["colors"]): void {

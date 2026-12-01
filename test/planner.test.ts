@@ -10,6 +10,7 @@ import { skyBlend, vehicleProgress } from "../src/scene/anim.js";
 import { strollLight } from "../src/library/compose.js";
 import { countTokens } from "../src/library/tokens.js";
 import { evaluateScene } from "../src/eval/scene.js";
+import { judgeChange } from "../src/eval/run.js";
 import { packageRoot } from "../src/root.js";
 
 test("rule planner keeps the script and emits a valid storyboard", () => {
@@ -18,6 +19,7 @@ test("rule planner keeps the script and emits a valid storyboard", () => {
   parseStoryboard(board);
   const joined = normalizeScript(board.shots.map((s) => s.say).join(""));
   assert.equal(joined, normalizeScript(text));
+  assert.ok((board.change ?? "").includes("所以"), board.change);
   assert.ok(board.shots.length >= 3);
   assert.equal(board.shots[0].scene.animation, "build");
   const kinds = board.shots.flatMap((s) => (s.scene.props ?? []).map((p) => p.kind));
@@ -99,9 +101,18 @@ test("open-walk keywords are generic and a built scene stays sentence by sentenc
   assert.ok(built.shots.length >= 3);
   assert.equal(built.shots[0].scene.animation, "build");
   for (const shot of built.shots) {
-    assert.ok((shot.camera?.path?.length ?? 0) >= 3);
-    assert.ok(shot.camera?.path?.some((beat) => beat.move === "close" || beat.move === "glance"));
+    const path = shot.camera?.path ?? [];
+    assert.ok(path.length >= 2);
+    assert.ok(path.every((beat) => (beat.motivation ?? "").length >= 2));
   }
+  assert.ok(built.shots.some((shot) => shot.camera?.path?.some((beat) => beat.move === "glance" || beat.move === "close")));
+});
+
+test("a plan without a change sentence fails the craft check", () => {
+  const board = planWithRules("黄昏了。路边的塔亮着一扇窗。他沿着路走到树下，停下。");
+  assert.equal(judgeChange(board).status, "pass");
+  assert.equal(judgeChange({ ...board, change: "" }).status, "fail");
+  assert.equal(judgeChange({ ...board, change: "好看" }).status, "fail");
 });
 
 test("sky blend and a passing car are pure functions of time", () => {

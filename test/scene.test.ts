@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ASSETS } from "../src/library/catalog.js";
 import { expandScene } from "../src/scene/expand.js";
 import { ldrawToBlocks, parseLDrawLines } from "../src/scene/ldraw.js";
 import { CAMERA_LIMITS, cameraPose, cameraStep, framingFromBlocks, liveSubjectBounds, pathPose, projectBounds } from "../src/scene/camera.js";
@@ -8,6 +9,18 @@ import { placement } from "../src/scene/anim.js";
 import { groupCues, renderAss, subtitleInsets } from "../src/audio/subtitles.js";
 import { isGlyphPixel } from "../src/eval/media.js";
 import type { Beats, Block } from "../src/types.js";
+
+test("catalog lists primitives and kits, and does not count recolors", () => {
+  const ids = new Set(ASSETS.map((asset) => asset.id));
+  assert.equal(ids.size, ASSETS.length);
+  const primitives = ASSETS.filter((asset) => asset.layer === "primitive").length;
+  const kits = ASSETS.filter((asset) => asset.layer === "kit").length;
+  assert.ok(primitives >= 30, String(primitives));
+  assert.ok(kits >= 20, String(kits));
+  assert.equal(primitives + kits, ASSETS.length);
+  assert.ok(ASSETS.some((asset) => asset.id === "shed" && asset.layer === "kit"));
+  assert.ok(!ASSETS.some((asset) => asset.id === "navy" || asset.id === "rust"));
+});
 
 test("lego house expands to studded bricks inside a sane bound", () => {
   const a = expandScene({
@@ -19,7 +32,9 @@ test("lego house expands to studded bricks inside a sane bound", () => {
     props: [{ kind: "ground" }, { kind: "house", at: [0, 0] }, { kind: "tree", at: [6, 1] }, { kind: "character", at: [-2, 4] }],
   }, "lego", "ink", 3);
   assert.deepEqual(a.blocks.map(sig), b.blocks.map(sig));
-  assert.ok(a.blocks.length > 30 && a.blocks.length < 800);
+  assert.ok(a.blocks.length > 30 && a.blocks.length < 1600);
+  assert.ok(a.blocks.some((block) => block.tag === "ground" && Math.abs(block.x) > 40), "ground reaches past the stage");
+  assert.ok(a.blocks.some((block) => block.tag === "scenery"), "a neighborhood ring is instanced");
   assert.ok(a.blocks.every((block) => block.w > 0 && block.h > 0 && block.d > 0));
   assert.ok(a.blocks.some((block) => block.shape === "studded" && block.w >= 2));
 });
@@ -148,44 +163,38 @@ test("reveal camera moves smoothly inward", () => {
   assert.ok(endD < startD);
 });
 
-test("a walk camera follows, closes in, and does not jump", () => {
+test("a walk camera holds, glances for a reason, and does not jump", () => {
   const board = planWithRules("旁边有什么声音，听一听就行。也许是车开过去，也许是有人在说话。眼前要是有阳光，有大树，有花草，看一眼。阴天也能走，不一定非要天气很好才出门。早上走也行，晚上走也行，饭后走走也行。");
   const shot = board.shots[0];
   const path = shot.camera?.path ?? [];
-  assert.ok(path.some((beat) => beat.move === "close" && beat.subject === "knee"));
+  assert.ok(path.every((beat) => (beat.motivation ?? "").length >= 2));
+  assert.ok(path.some((beat) => beat.move === "glance" && beat.subject === "car"));
   assert.ok(path.some((beat) => beat.move === "close" && beat.subject === "sitter"));
+  assert.ok(!path.some((beat) => beat.subject === "knee"));
   const blocks = expandScene(shot.scene, "lego", board.theme ?? "paper", board.seed ?? 1).blocks;
   const dur = shot.durationHint ?? 8;
   const aspect = 1080 / 1920;
-  const wide = pathPose(blocks, path, 0, dur, aspect, "hold", shot.scene.beats);
-  const kneeBeat = path.find((beat) => beat.subject === "knee");
-  assert.ok(kneeBeat);
-  const tight = pathPose(blocks, path, kneeBeat.at * dur, dur, aspect, "hold", shot.scene.beats);
-  const wideD = Math.hypot(wide.px - wide.tx, wide.py - wide.ty, wide.pz - wide.tz);
-  const tightD = Math.hypot(tight.px - tight.tx, tight.py - tight.ty, tight.pz - tight.tz);
-  assert.ok(tightD < wideD * 0.45, `close ${tightD} vs wide ${wideD}`);
+  const sitter = path.find((beat) => beat.subject === "sitter");
+  assert.ok(sitter);
+  const pose = pathPose(blocks, path, sitter.at * dur, dur, aspect, "hold", shot.scene.beats);
+  const box = liveSubjectBounds(blocks, "sitter", sitter.at * dur, dur, "hold", shot.scene.beats);
+  const view = projectBounds(pose, box, aspect);
+  const bottom = (view.minY + 1) / 2;
+  assert.ok(view.height >= CAMERA_LIMITS.closeFraction && view.height <= CAMERA_LIMITS.closeMaxFraction, `sitter height ${view.height}`);
+  assert.ok(bottom >= CAMERA_LIMITS.subtitleBand, `sitter bottom ${bottom}`);
+  assert.ok(view.maxY <= 1.02 && view.minX >= -1.02 && view.maxX <= 1.02);
   let prev = pathPose(blocks, path, 0, dur, aspect, "hold", shot.scene.beats);
-  let maxMove = 0;
+  let moving = 0;
   const frames = Math.round(dur * 30);
   for (let i = 1; i <= frames; i++) {
-    const pose = pathPose(blocks, path, (dur * i) / frames, dur, aspect, "hold", shot.scene.beats);
-    const step = cameraStep(prev, pose);
-    maxMove = Math.max(maxMove, step.move);
+    const next = pathPose(blocks, path, (dur * i) / frames, dur, aspect, "hold", shot.scene.beats);
+    const step = cameraStep(prev, next);
+    if (step.move > CAMERA_LIMITS.movingStep) moving += 1;
     assert.ok(step.move <= CAMERA_LIMITS.stepStuds, `step ${step.move}`);
     assert.ok(step.turn <= CAMERA_LIMITS.turnRad, `turn ${step.turn}`);
-    prev = pose;
+    prev = next;
   }
-  assert.ok(maxMove > 0.05, "camera should actually move");
-  const follow = path.find((beat) => beat.move === "follow" && beat.subject === "walker");
-  assert.ok(follow);
-  const early = liveSubjectBounds(blocks, "walker", follow.at * dur * 0.5, dur, "hold", shot.scene.beats);
-  const late = liveSubjectBounds(blocks, "walker", Math.min(0.8, follow.at + 0.25) * dur, dur, "hold", shot.scene.beats);
-  assert.ok(Math.hypot(late.cx - early.cx, late.cz - early.cz) > 0.4, "walker should move while followed");
-  const box = liveSubjectBounds(blocks, "knee", kneeBeat.at * dur, dur, "hold", shot.scene.beats);
-  const view = projectBounds(tight, box, aspect);
-  const bottom = (view.minY + 1) / 2;
-  assert.ok(view.height >= CAMERA_LIMITS.closeFraction, `knee height ${view.height}`);
-  assert.ok(bottom >= CAMERA_LIMITS.subtitleBand, `knee bottom ${bottom}`);
+  assert.ok(moving / frames <= CAMERA_LIMITS.movingFrameShare, `moving ${moving / frames}`);
 });
 
 test("a lit baseplate is not counted as a subtitle glyph", () => {

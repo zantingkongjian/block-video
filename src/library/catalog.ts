@@ -1,8 +1,13 @@
 import type { Beats, PropKind } from "../types.js";
+import { generatedAssets } from "./inventory.js";
 
 /** One row in the asset catalog. Geometry lives in the matching recipe below. */
+export type CatalogLayer = "primitive" | "kit";
+
 export interface AssetInfo {
   id: string;
+  /** primitive: one parametrized brick. kit: a recipe of primitives. Colors are not separate components. */
+  layer: CatalogLayer;
   kind: PropKind;
   label: string;
   summary: string;
@@ -95,7 +100,7 @@ export interface Outfit {
   bagOn: boolean;
 }
 
-export const ASSETS: AssetInfo[] = [
+const HAND_KITS: Array<Omit<AssetInfo, "layer">> = [
   { id: "baseplate", kind: "ground", label: "底板", summary: "一整块底板，开场就在，不参与下落。", keywords: [] },
   { id: "cottage", kind: "house", label: "小屋", summary: "门洞、窗和坡屋顶。朝向镜头的右窗可以单独灭。", keywords: ["屋", "房", "家", "小屋"], at: [0, 0] },
   { id: "oak", kind: "tree", label: "树", summary: "树干加对称树冠，树冠只伸出一颗凸点，避免插进屋顶。", keywords: ["树", "林", "森"], at: [8, -1] },
@@ -110,6 +115,11 @@ export const ASSETS: AssetInfo[] = [
   { id: "hatch", kind: "vehicle", label: "小车", summary: "一辆小车。给了 to 就会在这一镜里从 at 开到 to，轮子跟着转。", keywords: ["车", "汽车", "开车"], at: [-6.4, -1.15] },
   { id: "blossom", kind: "flora", label: "花草", summary: "一小片绿叶和花。", keywords: ["花", "草", "花草"], at: [-3.2, 2.5] },
   { id: "bench", kind: "seat", label: "长椅", summary: "一张矮长椅。积木人用 sit 时坐在上面，脚踩在地上。", keywords: ["凳", "椅", "长椅", "坐下", "休息", "饭后"], at: [-3.7, 4.7] },
+];
+
+export const ASSETS: AssetInfo[] = [
+  ...HAND_KITS.map((row) => ({ ...row, layer: "kit" as const })),
+  ...generatedAssets(),
 ];
 
 export const ANIMATIONS: AnimInfo[] = [

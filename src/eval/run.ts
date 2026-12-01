@@ -49,11 +49,25 @@ export function summarize(checks: Check[]): { ok: boolean; summary: string } {
   };
 }
 
+/** Fail when the plan has no one-sentence change. Technical gates do not replace this. */
+export function judgeChange(board: Storyboard): Check {
+  const change = (board.change ?? "").trim();
+  const ok = change.length >= 8 && change.includes("所以");
+  return {
+    id: "change",
+    category: "script",
+    status: ok ? "pass" : "fail",
+    detail: ok
+      ? change
+      : "change 为空或不合格。写成一句：谁遇见什么，所以画面怎样。空字符串算失败。见 docs/quality.md。",
+  };
+}
+
 function scriptChecks(board: Storyboard, meta: RenderMeta, duration: number): Check[] {
   const say = normalizeScript(board.shots.map((shot) => shot.say).join(""));
   const cues = meta.cues ?? [];
   const joined = normalizeScript(cues.map((cue) => cue.text).join(""));
-  const checks: Check[] = [];
+  const checks: Check[] = [judgeChange(board)];
   if (!cues.length) {
     checks.push({
       id: "cue-text",

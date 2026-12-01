@@ -43,10 +43,12 @@ export type CameraBeatMove = "establish" | "follow" | "close" | "glance";
 export interface CameraBeat {
   at: number;
   move: CameraBeatMove;
-  /** scene, walker, sitter, car, tree, flora, grove, or knee. */
+  /** scene, walker, sitter, car, tree, flora, grove, house, tower, lamp, or podium. */
   subject?: string;
   /** Distance multiplier. Above 1 is wider. */
   tightness?: number;
+  /** Why the camera is here. One short phrase. Required on every beat. */
+  motivation?: string;
 }
 
 export interface CameraSpec {
@@ -98,6 +100,11 @@ export interface Storyboard {
   width?: number;
   height?: number;
   seed?: number;
+  /**
+   * One sentence: who encounters what, therefore what the picture does.
+   * See docs/quality.md. The rules planner fills this. Empty fails eval.
+   */
+  change?: string;
   shots: Shot[];
 }
 
@@ -109,7 +116,7 @@ export interface Block {
   h: number;
   d: number;
   color: string;
-  shape: "studded" | "box";
+  shape: "studded" | "box" | "round" | "cone";
   voxel?: string;
   emissive?: string;
   transparent?: boolean;

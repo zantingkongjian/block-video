@@ -11,15 +11,34 @@
     {
       "say": "一块砖落下。",
       "durationHint": 1.6,
-      "camera": { "move": "orbit", "orbitDeg": 8 },
+      "camera": {
+        "move": "orbit",
+        "orbitDeg": 8
+      },
       "scene": {
         "animation": "build",
         "props": [
-          { "kind": "ground", "size": 0.6 },
-          { "kind": "house", "at": [0, 0] },
-          { "kind": "tree", "at": [5, 1] }
+          {
+            "kind": "ground",
+            "size": 0.6
+          },
+          {
+            "kind": "house",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "tree",
+            "at": [
+              5,
+              1
+            ]
+          }
         ]
       }
     }
-  ]
+  ],
+  "change": "观众遇见这一片积木地方，所以镜头只在新信息出现时动一下，其余停着看。"
 }

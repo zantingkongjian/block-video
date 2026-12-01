@@ -12,39 +12,44 @@
       "say": "黄昏了。路边的塔亮着一扇窗。他沿着路走到树下，停下。",
       "durationHint": 8.2,
       "camera": {
-        "move": "reveal",
-        "orbitDeg": 8,
+        "move": "static",
+        "orbitDeg": 0,
         "path": [
           {
             "at": 0,
-            "move": "establish",
-            "subject": "scene"
-          },
-          {
-            "at": 0.16,
-            "move": "glance",
-            "subject": "tower"
-          },
-          {
-            "at": 0.39,
             "move": "follow",
-            "subject": "walker"
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           },
           {
-            "at": 0.63,
+            "at": 0.12,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.3,
             "move": "glance",
-            "subject": "tree"
+            "subject": "tower",
+            "motivation": "文案说到塔"
           },
           {
-            "at": 0.86,
-            "move": "close",
-            "subject": "walker"
+            "at": 0.5,
+            "move": "glance",
+            "subject": "tower",
+            "motivation": "文案说到塔"
+          },
+          {
+            "at": 0.66,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
           },
           {
             "at": 1,
-            "move": "establish",
-            "subject": "scene",
-            "tightness": 1.06
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
           }
         ]
       },
@@ -114,5 +119,6 @@
         ]
       }
     }
-  ]
+  ],
+  "change": "人遇见亮着窗的塔，所以镜头只在新信息出现时动一下，其余停着看。"
 }

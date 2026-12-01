@@ -11,39 +11,81 @@
     {
       "say": "这是一块会自己搭好的相机。",
       "durationHint": 3.2,
-      "camera": { "move": "orbit", "orbitDeg": 14 },
+      "camera": {
+        "move": "orbit",
+        "orbitDeg": 14
+      },
       "scene": {
         "animation": "build",
         "props": [
-          { "kind": "ground", "size": 0.8 },
-          { "kind": "platform", "at": [0, 0] }
+          {
+            "kind": "ground",
+            "size": 0.8
+          },
+          {
+            "kind": "platform",
+            "at": [
+              0,
+              0
+            ]
+          }
         ]
       }
     },
     {
       "say": "按下，它记下眼前的一块光。",
       "durationHint": 3,
-      "camera": { "move": "dolly-in", "dolly": 0.88 },
+      "camera": {
+        "move": "dolly-in",
+        "dolly": 0.88
+      },
       "scene": {
         "animation": "hold",
         "props": [
-          { "kind": "ground", "size": 0.7 },
-          { "kind": "platform", "at": [0, 0] }
+          {
+            "kind": "ground",
+            "size": 0.7
+          },
+          {
+            "kind": "platform",
+            "at": [
+              0,
+              0
+            ]
+          }
         ]
       }
     },
     {
       "say": "方寸之间，收成一段片子。",
       "durationHint": 3,
-      "camera": { "move": "crane" },
+      "camera": {
+        "move": "crane"
+      },
       "scene": {
         "animation": "hold",
         "props": [
-          { "kind": "ground", "size": 0.85 },
-          { "kind": "platform", "at": [0, 0] },
-          { "kind": "tree", "at": [5, -1] }
+          {
+            "kind": "ground",
+            "size": 0.85
+          },
+          {
+            "kind": "platform",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "tree",
+            "at": [
+              5,
+              -1
+            ]
+          }
         ]
       }
     }
-  ]
+  ],
+  "change": "观众遇见这一片积木地方，所以镜头只在新信息出现时动一下，其余停着看。"
 }

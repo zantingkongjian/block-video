@@ -28,6 +28,8 @@ interface Item {
   index: number;
   studStart: number;
   studCount: number;
+  /** False for ground and scenery that do not move. Their matrices are set once. */
+  live: boolean;
 }
 
 const studLocalsCache = new Map<string, THREE.Matrix4[]>();
@@ -72,6 +74,7 @@ class Engine {
   private sourceBlocks: Block[] = [];
   private cameraPath: CameraBeat[] = [];
   private aspect = 9 / 16;
+  private staticPosed = false;
 
   async init(payload: RenderPayload): Promise<void> {
     this.palette = themeByName(payload.theme);
@@ -92,7 +95,7 @@ class Engine {
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: payload.quality !== "draft",
+        antialias: payload.quality === "high",
         preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       });
@@ -110,6 +113,7 @@ class Engine {
     this.scene = new THREE.Scene();
     this.items = [];
     this.studMesh = null;
+    this.staticPosed = false;
     this.lamp = null;
     this.ldraw = null;
     this.scene.background = new THREE.Color(this.palette.fog);
@@ -227,7 +231,10 @@ class Engine {
 
   private poseBlocks(t: number, duration: number): void {
     const count = this.items.length || 1;
-    for (const item of this.items) {
+    const list = this.staticPosed ? this.items.filter((item) => item.live) : this.items;
+    const touched = new Set<THREE.InstancedMesh>();
+    let studsMoved = false;
+    for (const item of list) {
       const p = placement(item.block, count, t, duration, this.animation, this.center, this.beats);
       let y = p.y;
       if (item.block.tag === "water") y += Math.sin(t * 1.25 + item.block.x) * 0.02;
@@ -250,7 +257,9 @@ class Engine {
         this.dummy.updateMatrix();
       }
       item.mesh.setMatrixAt(item.index, this.dummy.matrix);
+      touched.add(item.mesh);
       if (item.studCount && this.studMesh) {
+        studsMoved = true;
         this.parent.copy(this.dummy.matrix);
         const locals = studLocals(item.block);
         for (let s = 0; s < item.studCount; s++) {
@@ -259,10 +268,9 @@ class Engine {
         }
       }
     }
-    const touched = new Set<THREE.InstancedMesh>();
-    for (const item of this.items) touched.add(item.mesh);
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
-    if (this.studMesh) this.studMesh.instanceMatrix.needsUpdate = true;
+    if (studsMoved && this.studMesh) this.studMesh.instanceMatrix.needsUpdate = true;
+    this.staticPosed = true;
   }
 
   private applySky(t: number, duration: number): void {
@@ -309,7 +317,7 @@ class Engine {
   private buildInstances(blocks: Block[], quality: Quality, shadows: boolean): void {
     const groups = new Map<string, Block[]>();
     for (const block of blocks) {
-      const key = `${block.shape}|${block.voxel ?? ""}|${round(block.w)}|${round(block.h)}|${round(block.d)}|${block.emissive ?? ""}|${block.lamp ?? ""}|${block.transparent ? "a" : ""}|${quality}`;
+      const key = `${block.shape}|${block.tag ?? ""}|${block.voxel ?? ""}|${round(block.w)}|${round(block.h)}|${round(block.d)}|${block.emissive ?? ""}|${block.lamp ?? ""}|${block.transparent ? "a" : ""}|${quality}`;
       const list = groups.get(key);
       if (list) list.push(block);
       else groups.set(key, [block]);
@@ -317,7 +325,7 @@ class Engine {
     let studTotal = 0;
     const plans: Array<{ blocks: Block[]; studsEach: number }> = [];
     for (const list of groups.values()) {
-      const studsEach = quality === "draft" || list[0].shape !== "studded" ? 0 : Math.max(1, Math.round(list[0].w)) * Math.max(1, Math.round(list[0].d));
+      const studsEach = studsFor(list[0], quality);
       studTotal += studsEach * list.length;
       plans.push({ blocks: list, studsEach });
     }
@@ -339,8 +347,9 @@ class Engine {
         else this.keepMats.push({ mat, color: mat.color.clone() });
       }
       const mesh = new THREE.InstancedMesh(bodyGeometry(sampleBlock, quality), mat, plan.blocks.length);
-      mesh.castShadow = shadows && !sampleBlock.transparent;
-      mesh.receiveShadow = true;
+      const farPlate = sampleBlock.tag === "ground" && sampleBlock.shape === "box";
+      mesh.castShadow = shadows && !sampleBlock.transparent && !farPlate;
+      mesh.receiveShadow = !farPlate;
       mesh.frustumCulled = false;
       plan.blocks.forEach((block, index) => {
         const tint = block.voxel && block.voxel !== "water" ? "#ffffff" : block.color;
@@ -349,7 +358,14 @@ class Engine {
           const c = new THREE.Color(block.color);
           for (let s = 0; s < plan.studsEach; s++) this.studMesh.setColorAt(studCursor + s, c);
         }
-        this.items.push({ block, mesh, index, studStart: studCursor, studCount: plan.studsEach });
+        this.items.push({
+          block,
+          mesh,
+          index,
+          studStart: studCursor,
+          studCount: plan.studsEach,
+          live: blockMoves(block, this.animation),
+        });
         studCursor += plan.studsEach;
       });
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -404,8 +420,56 @@ function isPhong(mat: THREE.Material): mat is THREE.MeshPhongMaterial {
   return (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial === true;
 }
 
+function blockMoves(block: Block, animation: Animation): boolean {
+  if (block.tag === "character" || block.tag === "vehicle" || block.tag === "water") return true;
+  if (animation === "hold") return false;
+  return block.tag !== "ground" && block.tag !== "scenery" && block.tag !== "text";
+}
+
+function studsFor(block: Block, quality: Quality): number {
+  if (quality === "draft" || block.shape !== "studded") return 0;
+  return Math.max(1, Math.round(block.w)) * Math.max(1, Math.round(block.d));
+}
+
+const plateTex = new Map<string, THREE.Material>();
+
+function studPlateTexture(w: number, d: number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("无法绘制板贴图");
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, 32, 32);
+  g.fillStyle = "#c8c8c8";
+  g.beginPath();
+  g.arc(16, 16, 10, 0, Math.PI * 2);
+  g.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(w, d);
+  return tex;
+}
+
+function groundPlateMaterial(block: Block, quality: Quality): THREE.Material {
+  const w = Math.max(1, Math.round(block.w));
+  const d = Math.max(1, Math.round(block.d));
+  const key = `${w}x${d}|${quality}`;
+  const hit = plateTex.get(key);
+  if (hit) return hit;
+  const map = studPlateTexture(w, d);
+  const mat = quality === "draft"
+    ? new THREE.MeshLambertMaterial({ color: "#ffffff", map })
+    : new THREE.MeshPhongMaterial({ color: "#ffffff", map, shininess: 8, specular: new THREE.Color("#fff1d8") });
+  plateTex.set(key, mat);
+  return mat;
+}
+
 function materialFor(block: Block, quality: Quality, plastic: THREE.Material): THREE.Material {
   if (block.voxel) return voxelMaterial(block.voxel, block);
+  if (block.tag === "ground" && block.shape === "box") return groundPlateMaterial(block, quality);
   if (block.emissive || block.transparent) {
     return new THREE.MeshPhongMaterial({
       color: new THREE.Color(block.color),
@@ -484,6 +548,17 @@ function bodyGeometry(block: Block, quality: Quality): THREE.BufferGeometry {
     const hit = geoCache.get(key);
     if (hit) return hit;
     const geo = new THREE.BoxGeometry(1, block.h, 1);
+    geoCache.set(key, geo);
+    return geo;
+  }
+  if (block.shape === "round" || block.shape === "cone") {
+    const key = `${block.shape}|${quality}|${block.w.toFixed(2)}|${block.h.toFixed(2)}|${block.d.toFixed(2)}`;
+    const hit = geoCache.get(key);
+    if (hit) return hit;
+    const radius = Math.max(0.08, Math.min(block.w, block.d) * 0.46);
+    const geo = block.shape === "cone"
+      ? new THREE.ConeGeometry(radius, Math.max(0.08, block.h), 10)
+      : new THREE.CylinderGeometry(radius, radius, Math.max(0.08, block.h), 12);
     geoCache.set(key, geo);
     return geo;
   }

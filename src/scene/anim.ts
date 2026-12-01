@@ -1,4 +1,5 @@
 import type { Animation, Beats, Block } from "../types.js";
+import { sampleGait } from "../library/gait.js";
 
 export interface Placement {
   x: number;
@@ -152,22 +153,18 @@ function characterPlacement(block: Block, t: number, duration: number, mode: Ani
   const w0 = (mode === "play" ? resolved.walk0 : 0.12) * duration;
   const w1 = (mode === "play" ? resolved.walk1 : 0.88) * duration;
   const raw = dist > 0.08 ? clamp((t - w0) / Math.max(0.2, w1 - w0), 0, 1) : 0;
-  const u = smoothstep(raw);
-  const amp = Math.sin(raw * Math.PI);
-  const wx = rootX + dx * u;
-  const wz = rootZ + dz * u;
+  const gait = sampleGait(dist, raw);
+  const wx = rootX + dx * gait.progress;
+  const wz = rootZ + dz * gait.progress;
   const lx = block.localX ?? 0;
   const lz = block.localZ ?? 0;
   const cos = Math.cos(facing);
   const sin = Math.sin(facing);
-  const travel = Math.max(0.2, w1 - w0);
-  const speed = dist / travel;
-  const omega = clamp((speed / 0.82) * Math.PI, 3.4, 7.2);
-  const swing = Math.sin(t * omega + (block.phase ?? 0) * Math.PI) * amp;
+  const theta = gait.theta[block.phase === 1 ? 1 : 0];
   let rx = 0;
-  if (block.rig === "leg") rx = swing * 0.58;
-  else if (block.rig === "arm") rx = -swing * 0.42;
-  const bob = amp * Math.abs(Math.sin(t * omega)) * 0.045 + (1 - amp) * Math.sin(t * 1.4) * 0.012;
+  if (block.rig === "leg") rx = -theta;
+  else if (block.rig === "arm") rx = theta * 0.72;
+  const bob = gait.bob + (gait.stepping ? 0 : Math.sin(t * 1.4) * 0.01);
   return {
     x: wx + lx * cos + lz * sin,
     y: block.y + bob,
@@ -177,5 +174,39 @@ function characterPlacement(block: Block, t: number, duration: number, mode: Ani
     ry: facing,
     rz: 0,
     joint: block.joint ?? 0,
+  };
+}
+
+export interface LightLevels {
+  keep: number;
+  lamp: number;
+  off: number;
+  on: number;
+  glowKeep: number;
+  glowFade: number;
+}
+
+/** Shared by the renderer and the eval gate so a lamp check cannot drift from the picture. */
+export function lightLevels(
+  animation: Animation,
+  t: number,
+  duration: number,
+  beats?: Beats | ResolvedBeats,
+): LightLevels {
+  if (animation !== "play") {
+    const on = animation === "build" ? smoothstep((t - duration * 0.55) / Math.max(0.001, duration * 0.3)) : 1;
+    const clamped = clamp(on, 0, 1);
+    return { keep: 0.12 + clamped * 0.9, lamp: clamped, off: 0, on: clamped, glowKeep: clamped, glowFade: clamped };
+  }
+  const resolved = resolveBeats(beats);
+  const on = smoothstep((t - resolved.lightsOn0 * duration) / Math.max(0.001, (resolved.lightsOn1 - resolved.lightsOn0) * duration));
+  const off = smoothstep((t - resolved.lightsOut0 * duration) / Math.max(0.001, (resolved.lightsOut1 - resolved.lightsOut0) * duration));
+  return {
+    keep: 0.06 + on * 1.08,
+    lamp: (0.15 + on * 0.85) * (1 - off * 0.3),
+    off,
+    on,
+    glowKeep: on,
+    glowFade: on * (1 - off),
   };
 }

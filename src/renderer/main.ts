@@ -6,7 +6,7 @@ import { LDrawLoader } from "three/examples/jsm/loaders/LDrawLoader.js";
 import { expandScene, orderBlocks } from "../scene/expand.js";
 import { themeByName } from "../scene/palette.js";
 import { cameraPose, framingFromBlocks, type Framing } from "../scene/camera.js";
-import { placement, resolveBeats, type ResolvedBeats } from "../scene/anim.js";
+import { lightLevels, placement, resolveBeats, type ResolvedBeats } from "../scene/anim.js";
 import type { Animation, Block, CameraMove, Palette, Quality, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 
 export interface RenderPayload {
@@ -188,7 +188,7 @@ class Engine {
     this.camera.updateProjectionMatrix();
     this.poseBlocks(t, duration);
     this.poseLDraw(t, duration);
-    const lights = this.lightLevels(t, duration);
+    const lights = lightLevels(this.animation, t, duration, this.beats);
     for (const entry of this.keepMats) {
       entry.mat.emissiveIntensity = lights.keep;
       entry.mat.color.copy(this.nightGlass).lerp(entry.color, lights.on);
@@ -244,21 +244,6 @@ class Engine {
     for (const item of this.items) touched.add(item.mesh);
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
     if (this.studMesh) this.studMesh.instanceMatrix.needsUpdate = true;
-  }
-
-  private lightLevels(t: number, duration: number): { keep: number; lamp: number; off: number; on: number } {
-    if (this.animation !== "play") {
-      const on = this.animation === "build" ? smooth(t, duration * 0.55, duration * 0.85) : 1;
-      return { keep: 0.12 + on * 0.9, lamp: on, off: 0, on };
-    }
-    const on = smooth(t, this.beats.lightsOn0 * duration, this.beats.lightsOn1 * duration);
-    const off = smooth(t, this.beats.lightsOut0 * duration, this.beats.lightsOut1 * duration);
-    return {
-      keep: 0.06 + on * 1.08,
-      lamp: (0.15 + on * 0.85) * (1 - off * 0.3),
-      off,
-      on,
-    };
   }
 
   private poseLDraw(t: number, duration: number): void {

@@ -1,6 +1,7 @@
-import type { Block, ExpandedScene, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
+import type { Block, ExpandedScene, Prop, SceneSpec, Style, TextMark, ThemeName } from "../types.js";
 import { themeByName } from "./palette.js";
 import { ldrawToBlocks } from "./ldraw.js";
+import { OAK, TILE, assetById, defaultAssetId, figureRecipe, houseRecipe, treeRecipe } from "../library/catalog.js";
 
 interface Cell {
   x: number;
@@ -45,13 +46,14 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
     const y = prop.at?.length === 3 ? (prop.at[1] ?? 0) : 0;
     const wall = prop.color || C.wall;
     const roof = prop.roof || C.roof;
+    useAsset(prop);
     switch (prop.kind) {
       case "ground":
         addGround(cells, style, x, z, prop.size ?? 1, C);
         break;
       case "house":
         if (style === "voxel") addHouseVoxel(cells, x, z, wall, roof, C);
-        else addHouseLego(cells, x, z, wall, roof, C);
+        else addHouseLego(cells, x, z, wall, roof, C, prop.asset);
         break;
       case "tower":
         if (style === "voxel") addTowerVoxel(cells, x, z, prop.height ?? 8, prop.color || C.stone, C);
@@ -62,7 +64,7 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
         x = placed.x;
         z = placed.z;
         if (style === "voxel") addTreeVoxel(cells, x, z, C, rng);
-        else addTreeLego(cells, x, z, C);
+        else addTreeLego(cells, x, z, C, treeRecipe(prop.asset));
         break;
       }
       case "character": {
@@ -71,7 +73,7 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
         z = placed.z;
         const goal = prop.to ? clearCharacter(groundXZ(prop.to).x, groundXZ(prop.to).z, houses) : undefined;
         if (style === "voxel") addCharacterVoxel(cells, x, z, C);
-        else addCharacterLego(direct, x, z, goal, C);
+        else addCharacterLego(direct, x, z, goal, C, prop.asset);
         break;
       }
       case "path":
@@ -176,46 +178,66 @@ function addGround(cells: Cell[], style: Style, ox: number, oz: number, size: nu
   }
 }
 
-function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roof: string, C: ReturnType<typeof themeByName>["colors"]): void {
+function useAsset(prop: Prop): void {
+  const id = prop.asset ?? defaultAssetId(prop.kind);
+  if (!id) return;
+  const asset = assetById(id);
+  if (!asset) throw new Error("未知素材 " + id);
+  if (asset.kind !== prop.kind) throw new Error(`素材 ${id} 不是 ${prop.kind}`);
+}
+
+function addHouseLego(cells: Cell[], ox: number, oz: number, wall: string, roofColor: string, C: ReturnType<typeof themeByName>["colors"], assetId?: string): void {
+  const spec = houseRecipe(assetId);
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let x = ix - 5; x <= ix + 5; x++) {
-    for (let z = iz - 4; z <= iz + 4; z++) {
-      // Foundation stays with the baseplate so the walls have something to land on.
+  const xOut = spec.wallHalfX + spec.overhang;
+  const zOut = spec.wallHalfZ + spec.overhang;
+  for (let x = ix - xOut; x <= ix + xOut; x++) {
+    for (let z = iz - zOut; z <= iz + zOut; z++) {
       cells.push({ x, z, wy: plateY(0), unit: "plate", color: C.pad, tag: "ground" });
     }
   }
-  for (let layer = 0; layer < 5; layer++) {
+  for (let layer = 0; layer < spec.courses; layer++) {
     const wy = brickY(layer) + PH;
-    for (let x = ix - 4; x <= ix + 4; x++) {
-      const door = layer < 3 && (x === ix - 1 || x === ix);
-      const win = layer === 2 && (x === ix - 3 || x === ix + 3);
-      const lamp = win ? (x === ix + 3 ? "fade" : "keep") : undefined;
-      pushWall(cells, x, iz + 3, wy, door, win, wall, C.glass, "house", lamp);
+    for (let x = ix - spec.wallHalfX; x <= ix + spec.wallHalfX; x++) {
+      const door = layer < spec.doorCourses && spec.doorXs.includes(x - ix);
+      const win = spec.frontWindows.find((item) => layer === spec.windowCourse && x - ix === item.dx);
+      pushWall(cells, x, iz + spec.wallHalfZ, wy, door, Boolean(win), wall, C.glass, "house", win?.lamp);
     }
-    for (let x = ix - 4; x <= ix + 4; x++) {
-      const win = layer === 2 && (x === ix - 2 || x === ix + 2);
-      pushWall(cells, x, iz - 3, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
+    for (let x = ix - spec.wallHalfX; x <= ix + spec.wallHalfX; x++) {
+      const win = spec.backWindows.find((item) => layer === spec.windowCourse && x - ix === item.dx);
+      pushWall(cells, x, iz - spec.wallHalfZ, wy, false, Boolean(win), wall, C.glass, "house", win?.lamp);
     }
-    for (const x of [ix - 4, ix + 4]) {
-      for (let z = iz - 2; z <= iz + 2; z++) {
-        const win = layer === 2 && z === iz;
-        pushWall(cells, x, z, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
+    for (const side of [-spec.wallHalfX, spec.wallHalfX]) {
+      for (let z = iz - (spec.wallHalfZ - 1); z <= iz + (spec.wallHalfZ - 1); z++) {
+        const win = spec.sideWindow && layer === spec.windowCourse && z === iz;
+        pushWall(cells, ix + side, z, wy, false, win, wall, C.glass, "house", win ? "keep" : undefined);
       }
     }
   }
-  const roofBottom = PH + 5 * BH;
-  fillPlate(cells, ix - 5, ix + 5, iz - 4, iz + 4, plateY(roofBottom), roof, "house");
-  fillPlate(cells, ix - 5, ix + 5, iz - 3, iz + 3, plateY(roofBottom + PH), roof, "house");
-  fillPlate(cells, ix - 5, ix + 5, iz - 2, iz + 2, plateY(roofBottom + PH * 2), roof, "house");
-  fillPlate(cells, ix - 4, ix + 4, iz - 1, iz + 1, plateY(roofBottom + PH * 3), roof, "house");
-  for (let layer = 0; layer < 3; layer++) {
-    cells.push({ x: ix + 3, z: iz - 1, wy: brickY(layer) + roofBottom + PH * 3, unit: "brick", color: C.trunk, tag: "house" });
+  const roofBottom = PH + spec.courses * BH;
+  for (let layer = 0; layer < 4; layer++) {
+    const halfX = layer === 3 ? spec.wallHalfX : xOut;
+    const halfZ = zOut - layer;
+    fillPlate(cells, ix - halfX, ix + halfX, iz - halfZ, iz + halfZ, plateY(roofBottom + PH * layer), roofColor, "roof");
+  }
+  for (let layer = 0; layer < spec.chimney.courses; layer++) {
+    cells.push({
+      x: ix + spec.chimney.dx,
+      z: iz + spec.chimney.dz,
+      wy: brickY(layer) + roofBottom + PH * 3,
+      unit: "brick",
+      color: C.trunk,
+      tag: "house",
+    });
   }
   cells.push({
-    x: ix + 3, z: iz - 1,
-    wy: plateY(roofBottom + PH * 3 + 3 * BH),
-    unit: "plate", color: "#3a3a3a", tag: "house",
+    x: ix + spec.chimney.dx,
+    z: iz + spec.chimney.dz,
+    wy: plateY(roofBottom + PH * 3 + spec.chimney.courses * BH),
+    unit: "plate",
+    color: "#3a3a3a",
+    tag: "roof",
   });
 }
 
@@ -343,22 +365,13 @@ function addTowerVoxel(cells: Cell[], ox: number, oz: number, height: number, _c
   }
 }
 
-function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {
+function addTreeLego(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"], spec = OAK): void {
   const ix = Math.round(ox);
   const iz = Math.round(oz);
-  for (let layer = 0; layer < 4; layer++) {
+  for (let layer = 0; layer < spec.trunkCourses; layer++) {
     cells.push({ x: ix, z: iz, wy: brickY(layer), unit: "brick", color: C.trunk, tag: "tree" });
   }
-  // Symmetric canopy, one stud out from the trunk, so it cannot wander into a roof.
-  const spots: Array<[number, number, number]> = [
-    [0, 0, 4],
-    [-1, 0, 4], [1, 0, 4], [0, -1, 4], [0, 1, 4],
-    [-1, -1, 4], [1, -1, 4], [-1, 1, 4], [1, 1, 4],
-    [0, 0, 5],
-    [-1, 0, 5], [1, 0, 5], [0, -1, 5], [0, 1, 5],
-    [0, 0, 6],
-  ];
-  for (const [dx, dz, layer] of spots) {
+  for (const [dx, dz, layer] of spec.canopy) {
     cells.push({ x: ix + dx, z: iz + dz, wy: brickY(layer), unit: "brick", color: C.leaf, tag: "tree" });
   }
 }
@@ -388,12 +401,14 @@ function addCharacterLego(
   oz: number,
   goal: { x: number; z: number } | undefined,
   C: ReturnType<typeof themeByName>["colors"],
+  assetId?: string,
 ): void {
-  const legH = 1.02;
-  const torsoH = 1.18;
-  const head = 0.84;
-  const armH = 0.9;
-  const handH = 0.26;
+  const spec = figureRecipe(assetId);
+  const legH = spec.legH;
+  const torsoH = spec.torsoH;
+  const head = spec.head;
+  const armH = spec.armH;
+  const handH = spec.hand;
   const push = (
     lx: number,
     y: number,
@@ -427,10 +442,10 @@ function addCharacterLego(
       goalZ: goal?.z,
     });
   };
-  push(-0.26, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 0, legH / 2);
-  push(0.26, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 1, legH / 2);
+  push(-spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 0, legH / 2);
+  push(spec.stance, legH / 2, 0, 0.46, legH, 0.56, C.pants, "leg", 1, legH / 2);
   const torsoY = legH + torsoH / 2;
-  push(0, torsoY, 0, 1.26, torsoH, 0.66, C.shirt, "body", 0, 0);
+  push(0, torsoY, 0, spec.torsoW, torsoH, spec.torsoD, C.shirt, "body", 0, 0);
   const armY = legH + torsoH - 0.08 - armH / 2;
   const shoulderY = armY + armH / 2;
   push(-0.84, armY, 0, 0.34, armH, 0.34, C.shirt, "arm", 0, armH / 2, "box");
@@ -604,9 +619,8 @@ function cellsToLego(cells: Cell[]): Block[] {
         const id = `${x},${z}`;
         if (!set.has(id) || used.has(id)) continue;
         const ground = sample.tag === "ground";
-        const plate = sample.unit === "plate";
-        const wMax = ground ? 48 : plate ? 4 : 2;
-        const dMax = ground ? 48 : plate ? 2 : 1;
+        const wMax = ground ? 48 : TILE.w;
+        const dMax = ground ? 48 : TILE.d;
         let w = 1;
         while (w < wMax && set.has(`${x + w},${z}`) && !used.has(`${x + w},${z}`)) w++;
         let d = 1;
@@ -650,11 +664,17 @@ function assignOrder(blocks: Block[]): void {
   indexed.forEach((p, order) => { p.b.order = order; });
 }
 
-/** Bottom-to-top courses, and within a course a left-to-right wave of small groups. */
+/**
+ * Walls fall as pairs, bottom to top, in the first part of the build.
+ * Each roof layer then sweeps left to right. The sweep is longer than the
+ * fall, so the near edge has landed while the far edge is still in the air.
+ */
 function assignDelays(blocks: Block[]): void {
   const buildable = blocks.filter((b) => b.tag !== "ground" && b.tag !== "character" && b.tag !== "text");
+  const walls = buildable.filter((b) => b.tag !== "roof");
+  const roofs = buildable.filter((b) => b.tag === "roof");
   const courses = new Map<number, Block[]>();
-  for (const block of buildable) {
+  for (const block of walls) {
     const key = Math.round(block.y * 8);
     const list = courses.get(key);
     if (list) list.push(block);
@@ -665,20 +685,42 @@ function assignDelays(blocks: Block[]): void {
   let slot = 0;
   for (const key of keys) {
     const list = courses.get(key)!;
-    list.sort((a, b) => a.x - b.x || a.z - b.z || a.w - b.w);
+    list.sort((a, b) => a.x - b.x || a.z - b.z);
     for (let i = 0; i < list.length; i += 2) {
       events.push({ block: list[i], slot });
       if (list[i + 1]) events.push({ block: list[i + 1], slot });
       slot += 1;
     }
-    slot += 0.65;
+    slot += 0.45;
   }
-  const maxSlot = Math.max(1, ...events.map((event) => event.slot));
-  for (const event of events) event.block.delay = event.slot / maxSlot;
-  const figure = blocks.filter((b) => b.tag === "character");
-  const figureDelay = buildable.length ? 0.12 : 0;
-  for (const block of figure) block.delay = figureDelay;
-  for (const block of blocks) if (block.delay === undefined) block.delay = 0;
+  const wallSlots = Math.max(slot, 1);
+  for (const event of events) event.block.delay = (event.slot / wallSlots) * 0.32;
+  const roofCourses = new Map<number, Block[]>();
+  for (const block of roofs) {
+    const key = Math.round(block.y * 8);
+    const list = roofCourses.get(key);
+    if (list) list.push(block);
+    else roofCourses.set(key, [block]);
+  }
+  const roofKeys = [...roofCourses.keys()].sort((a, b) => a - b);
+  roofKeys.forEach((key, index) => {
+    const list = roofCourses.get(key)!;
+    const minX = Math.min(...list.map((block) => block.x));
+    const maxX = Math.max(...list.map((block) => block.x));
+    const minZ = Math.min(...list.map((block) => block.z));
+    const maxZ = Math.max(...list.map((block) => block.z));
+    const spanX = Math.max(0.001, maxX - minX);
+    const spanZ = Math.max(0.001, maxZ - minZ);
+    const band = 0.64 / Math.max(roofKeys.length, 1);
+    for (const block of list) {
+      const along = ((block.x - minX) / spanX) * 0.82 + ((block.z - minZ) / spanZ) * 0.18;
+      block.delay = 0.32 + index * band + along * band * 0.92;
+    }
+  });
+  for (const block of blocks) {
+    if (block.tag === "character") block.delay = 0.12;
+    else if (block.delay === undefined) block.delay = 0;
+  }
 }
 
 function mulberry32(seed: number): () => number {

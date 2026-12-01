@@ -15,16 +15,16 @@
       "scene": {
         "animation": "play",
         "beats": {
-          "build": [0.07, 0.37],
-          "walk": [0.46, 0.66],
-          "lightsOn": [0.34, 0.435],
-          "lightsOut": [0.74, 0.88]
+          "build": [0.05, 0.34],
+          "walk": [0.4, 0.72],
+          "lightsOn": [0.3, 0.4],
+          "lightsOut": [0.78, 0.9]
         },
         "props": [
-          { "kind": "ground", "size": 1 },
-          { "kind": "house", "at": [0, 0] },
-          { "kind": "tree", "at": [8, -1] },
-          { "kind": "character", "at": [-2.3, 5.15], "to": [-0.5, 4.85] }
+          { "kind": "ground", "asset": "baseplate", "size": 1.35 },
+          { "kind": "house", "asset": "cottage", "at": [0, 0] },
+          { "kind": "tree", "asset": "oak", "at": [8, -1] },
+          { "kind": "character", "asset": "minifig", "at": [-5, 5.05], "to": [-0.5, 4.95] }
         ]
       }
     }

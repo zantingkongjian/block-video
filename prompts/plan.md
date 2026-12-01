@@ -8,7 +8,8 @@
 - at 是 [x, z]，单位是一块砖。主体放在原点附近，彼此不要叠在同一个点上。
 - camera.move 只能是 dolly-in、dolly-out、orbit、crane、static、reveal。动作要小。reveal 是一次慢推。
 - scene.animation 只能是 build、hold、collapse、explode、play。第一镜用 build 或 play，其余多用 hold。
-- play 是同一场景里的搭积木、走路、灭一盏灯。角色要离开墙，树不要插进屋顶。可选 beats 和 character.to。
+- play 是同一场景里的搭积木、走路、灭一盏灯。角色要离开墙，树不要插进屋顶。走路至少跨 3 颗凸点。可选 beats 和 character.to。
+- 可选 props[].asset，只能是 baseplate、cottage、oak、minifig、tower-keep、lane、pond、knoll、podium。不写就按 kind 用默认件。
 - 文案里没有的数字不要写进 text。text 最多 4 个字。
 - 不编造镜头里没有说出口的广告语。
 

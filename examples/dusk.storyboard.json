@@ -1,0 +1,85 @@
+{
+  "v": 1,
+  "title": "黄昏了",
+  "style": "lego",
+  "theme": "dusk",
+  "aspect": "portrait",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "seed": 7,
+  "shots": [
+    {
+      "say": "黄昏了。路边的塔亮着一扇窗。他沿着路走到树下，停下。",
+      "durationHint": 8.2,
+      "camera": {
+        "move": "reveal",
+        "orbitDeg": 10
+      },
+      "scene": {
+        "animation": "play",
+        "beats": {
+          "build": [
+            0.05,
+            0.34
+          ],
+          "walk": [
+            0.4,
+            0.72
+          ],
+          "lightsOn": [
+            0.3,
+            0.4
+          ],
+          "lightsOut": [
+            0.78,
+            0.9
+          ]
+        },
+        "props": [
+          {
+            "kind": "ground",
+            "asset": "baseplate",
+            "size": 1.25
+          },
+          {
+            "kind": "tower",
+            "asset": "tower-keep",
+            "at": [
+              -4,
+              -2
+            ],
+            "height": 7
+          },
+          {
+            "kind": "tree",
+            "asset": "oak",
+            "at": [
+              3.2,
+              -0.5
+            ]
+          },
+          {
+            "kind": "path",
+            "asset": "lane",
+            "at": [
+              0,
+              1
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "minifig",
+            "at": [
+              0.5,
+              5.3
+            ],
+            "to": [
+              1.5,
+              1.8
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

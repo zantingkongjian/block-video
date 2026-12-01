@@ -19,10 +19,12 @@
         "animation": "build",
         "props": [
           {
-            "kind": "ground"
+            "kind": "ground",
+            "asset": "baseplate"
           },
           {
             "kind": "tower",
+            "asset": "tower-keep",
             "at": [
               -5,
               -2
@@ -31,6 +33,7 @@
           },
           {
             "kind": "tower",
+            "asset": "tower-keep",
             "at": [
               4,
               -3
@@ -39,6 +42,7 @@
           },
           {
             "kind": "house",
+            "asset": "cottage",
             "at": [
               0,
               0
@@ -58,10 +62,12 @@
         "animation": "hold",
         "props": [
           {
-            "kind": "ground"
+            "kind": "ground",
+            "asset": "baseplate"
           },
           {
             "kind": "platform",
+            "asset": "podium",
             "at": [
               0,
               0
@@ -69,6 +75,7 @@
           },
           {
             "kind": "tree",
+            "asset": "oak",
             "at": [
               8,
               -1
@@ -76,6 +83,7 @@
           },
           {
             "kind": "character",
+            "asset": "minifig",
             "at": [
               -1.5,
               6
@@ -95,10 +103,12 @@
         "animation": "hold",
         "props": [
           {
-            "kind": "ground"
+            "kind": "ground",
+            "asset": "baseplate"
           },
           {
             "kind": "platform",
+            "asset": "podium",
             "at": [
               0,
               0
@@ -106,6 +116,7 @@
           },
           {
             "kind": "path",
+            "asset": "lane",
             "at": [
               -1,
               3
@@ -113,6 +124,7 @@
           },
           {
             "kind": "character",
+            "asset": "minifig",
             "at": [
               -1.5,
               6
@@ -132,10 +144,12 @@
         "animation": "hold",
         "props": [
           {
-            "kind": "ground"
+            "kind": "ground",
+            "asset": "baseplate"
           },
           {
             "kind": "house",
+            "asset": "cottage",
             "at": [
               0,
               0

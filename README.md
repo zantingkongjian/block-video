@@ -4,7 +4,7 @@
 
 ![他停在门口，一盏窗灯灭了，字幕留在底部安全区](examples/sample/frame-house.jpg)
 
-样本成片：[examples/sample/story.mp4](examples/sample/story.mp4)（1080×1920，30fps，H.264 + AAC，9.7 秒，约 4.0 MB，crf 18）。在这台无 GPU 的 Linux 上，上面这条样本用下面的命令渲染了 130 秒。棚拍静帧在 `examples/sample/frame-product.jpg`。
+样本成片：[examples/sample/story.mp4](examples/sample/story.mp4)（1080×1920，30fps，H.264 + AAC，9.7 秒，约 5.0 MB，crf 18）。在这台无 GPU 的 Linux 上，上面这条样本用下面的命令渲染了 165 秒，评估通过。另一条从纯文本来的黄昏样本是 [examples/sample/dusk.mp4](examples/sample/dusk.mp4)。棚拍静帧在 `examples/sample/frame-product.jpg`。
 
 ![屋顶按小组往下掉，树在房子旁边](examples/sample/frame-build.jpg)
 
@@ -73,7 +73,8 @@ node dist/cli.js still  <storyboard.json> --at 2.5 -o frame.jpg
 | `--frames N` | 只渲前 N 帧，给 CI 冒烟 |
 | `--shot N` | 只渲第 N 镜（从 0 开始） |
 | `--split` | 再导出每镜一个 mp4 |
-| `--crf` | 默认 20 |
+| `--crf` | 默认 18。评估要求不高于 18 |
+| `--no-eval` | 渲完不跑评估。默认会跑，失败则退出码为 1 |
 | `--font` / `--ldraw` / `--cache` | 字体、LDraw 零件库、缓存目录 |
 
 没有 key 时不要设规划模型。要调用时：
@@ -86,6 +87,76 @@ node dist/cli.js render script.txt -o out.mp4 --planner llm
 ```
 
 模型只能吐 storyboard JSON。口播原文被改写会直接拒绝。提示词在 `prompts/plan.md`。
+
+## 输入、输出、token
+
+两条输入，同一种输出。
+
+**纯文本。** 规则分镜从素材库里挑件，写成 storyboard。三句以内、并且写了「走 / 停下」时，合成一条连续的 `play`，不再切成互不相干的镜头。
+
+```bash
+node dist/cli.js plan examples/dusk.txt -o examples/dusk.storyboard.json
+node dist/cli.js render examples/dusk.txt -o examples/sample/dusk.mp4 --crf 18
+```
+
+`examples/dusk.txt` 用的是塔、路、树和方块人，不是夜里那间小屋。成片在 [examples/sample/dusk.mp4](examples/sample/dusk.mp4)（7.4 秒，约 3.5 MB）。这台机器上渲了 92 秒，评估通过，规则分镜 token 为 0。
+
+**分镜 JSON。** 渲染器只读 JSON，这是精确路径。夜里的样本：
+
+```bash
+node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 18
+```
+
+**输出。** 默认 1080×1920、30fps、H.264 `yuv420p`、bt709、AAC 48kHz 立体声。crf 默认 18。竖屏字幕底边留出画面高度的 22%（1920 上约 422px，评估的下限是 20%）。旁边会写下 `*.report.json`（时长、crf、token、墙钟）和 `*.eval.json`。评估不通过就不是成品。
+
+**token。** 默认规则分镜是 0。分镜 JSON 也不再规划，也是 0。下面的数字是在这台机器上跑 `node dist/cli.js tokens examples/dusk.txt` 得到的，编码器是 cl100k_base：
+
+| 路径 | prompt | completion | 合计 |
+| --- | --- | --- | --- |
+| `examples/dusk.txt` 规则分镜（实际成片） | 0 | 0 | 0 |
+| `examples/story.storyboard.json` | 0 | 0 | 0 |
+| 同一段 dusk 文案如果走可选 LLM | 555 | 264 | 819 |
+
+LLM 的 completion 是规则分镜写出的那份 JSON 的 token 数，一份能通过 schema 的完成内容，不是在线账单。空白会再多几个。只有设置了 `BLOCK_VIDEO_LLM_*` 并用 `--planner llm` 时，报告里的数字才来自接口的 `usage`。不设 key 就能出片。
+
+## 素材库
+
+件和动作都在 `src/library/catalog.ts`。规划器和搭建器读这份表，不把某一条片子写死在渲染器里。
+
+| id | 画面 |
+| --- | --- |
+| `baseplate` | 底板，开场就在 |
+| `cottage` | 小屋，右前窗可灭 |
+| `oak` | 树，树冠只伸出一颗凸点 |
+| `minifig` | 方块人 |
+| `tower-keep` | 塔，一扇常亮窗 |
+| `lane` | 沿 +z 的小路 |
+| `pond` / `knoll` / `podium` | 水、小山、展台 |
+
+动作：`idle` 待机，`walk` 走路（支撑脚在一步内落点不动），`stop` 收脚停下，`course-build` 墙按两颗一组、屋顶按层从左往右落，`window-on` / `window-fade` 窗灯亮灭，`camera-reveal` 慢推。
+
+加一件：在 `ASSETS` 加一行，如果形状和现有小屋 / 树 / 人不同，再在同文件加一份 recipe，并在 `houseRecipe` / `treeRecipe` / `figureRecipe` 里登记。加一个动作：在 `ANIMATIONS` 加一行，把参数接到 `src/library/gait.ts` 或 `src/scene/anim.ts` 里已有的纯函数上。`node dist/cli.js library` 会把当前目录打出来。
+
+## 评估
+
+`render` 结束会自己评估。也可以对已有成片重跑：
+
+```bash
+node dist/cli.js eval examples/story.storyboard.json --video examples/sample/story.mp4
+```
+
+评估不通过就不是成品。检查分四类，阈值在 `src/eval/thresholds.ts`。
+
+| 类别 | 不过的条件 |
+| --- | --- |
+| 稳定 | 文件打不开、时长和报告差过 0.15s、树插进屋顶、角色穿墙或中途消失、单帧位移超过 0.25 凸点、走路短于 3 凸点、支撑脚一步内漂移超过 0.08 凸点、同一时刻两帧 checksum 不一致 |
+| 画面 | 不是 H.264 yuv420p、不是要求的分辨率和 30fps、不是 bt709、crf 高于 18、有口播时响度不在 -23 到 -12 LUFS 或真峰值高于 -0.5 dBFS、整帧平均亮度低于 4、除了结尾 0.8s 以外相同帧超过 15 帧、字幕离底边小于画面高度的 20% |
+| 文案 | 烧录字符串和口播不一致，或字幕时间盖不住这条片子 |
+| 效率 | token 在非模型路径不是 0。1080p 成片墙钟超过 300s 只警告，超过 520s 失败。冒烟和截断成片的目标是 120s，硬上限 240s |
+
+下面三件不自动判分，报告里标成 manual：烧录字形没有做 OCR；直腿没有膝关节，摆动的那只脚会贴地掠过；窗灯曲线和渲染器共用，画面好不好认要看静帧。
+
+确定性探针用 draft、长边不超过 640 的两帧 checksum。`npm test` 里还有一次同样的对照。不做两次全分辨率成片的 PSNR，那在这台 CPU 上太贵，也不能当门槛。
 
 ## 分镜
 
@@ -203,15 +274,15 @@ npm test          # 构建 + schema、分镜、确定性、以及几帧真实渲
 npm run typecheck
 ```
 
-GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromium，跑测试，再对 `examples/smoke.storyboard.json` 做 4 帧冒烟。
+GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromium，跑测试，再对 `examples/smoke.storyboard.json` 渲 4 帧并跑评估。评估失败则这步失败。
 
 ## 已知限制
 
 - 1080×1920 在 CPU 上大约 2–4 帧/秒。9.7 秒成片大约两分钟。`--quality draft` 或减小分辨率会快很多。
 - `high` 才开环境贴图，headless 下明显更慢。全屏 SSAO 仍然不开。
-- 走路是左右摆腿，身体沿一条平滑曲线移动，脚会有一点滑动。
+- 走路时支撑脚在一步之内落点不动。腿是一整块直砖，没有膝关节，摆动的那只脚会贴地掠过。
+- 规则分镜超过三句，或句子里没有「走 / 停下」，仍按句切成多镜。短句里没有「屋 / 树 / 人」时会放一个展台。
 - `play` 的 `beats` 是这一镜时长的比例。样本是按默认语音 `zh-CN-YunxiNeural` 对过口播的；换声音以后，画面节拍还会按比例走，不一定再卡在同一个字上。
-- 规则分镜只认关键词，句子里没有「屋 / 树 / 人」时会放一个展台垫底。
 - 中文词边界有时是词、有时是字，字幕行会按 14 字再切。
 - 程序化 LDraw 只覆盖常见砖和板，而且原点约定不同于官方零件。完整库是可选路径。
 - 在线 TTS 需要网络；失败时改用 `--no-tts`。
@@ -221,7 +292,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 
 `block-video` turns a short script into a vertical MP4. Scenes are procedural Lego-style bricks or original voxel blocks, rendered with three.js in headless Chromium. Frames are a pure function of time. Voice (optional Edge neural TTS), burned-in Chinese subtitles, and a tiny synthesized bed are mixed with ffmpeg.
 
-No API key is required. The default planner is a keyword map from Chinese sentences to scene props (`ground`, `house`, `tower`, `tree`, `character`, `text`, `platform`, `path`, `water`, `hill`). An OpenAI-compatible endpoint is optional and may only emit the storyboard JSON.
+No API key is required. Props and motions come from `src/library/catalog.ts`. The default planner maps Chinese keywords onto that catalog and spends 0 tokens. A short script that contains a walk (`examples/dusk.txt`) becomes one `play` shot. An OpenAI-compatible endpoint is optional. For that script, cl100k_base measures the planner prompt at 555 tokens and a valid storyboard completion at 264 tokens. A live call records API `usage` instead, and is not required.
 
 ```bash
 npm install && npm run build && npx playwright install chromium
@@ -234,7 +305,7 @@ The checked-in sample is `examples/sample/story.mp4`, one continuous night scene
 node dist/cli.js render examples/story.storyboard.json -o examples/sample/story.mp4 --crf 18
 ```
 
-On the CPU-only machine used to build this repo that command took 130 seconds for a 9.7 second, 1080×1920, 30 fps H.264/AAC file of about 4.0 MB. Portrait subtitles sit about 22% of the frame height above the bottom edge. Edge TTS commercial terms are unclear; use `--no-tts` or `--audio` when you need a license you control. See `NOTICE` for third-party licenses. This project is not affiliated with the LEGO Group or Mojang.
+On the CPU-only machine used to build this repo that command took 165 seconds for a 9.7 second, 1080×1920, 30 fps H.264/AAC file of about 5.0 MB. Evaluation passed. `examples/sample/dusk.mp4` is a second sample planned from `examples/dusk.txt`. Portrait subtitles sit about 22% of the frame height above the bottom edge. Edge TTS commercial terms are unclear; use `--no-tts` or `--audio` when you need a license you control. See `NOTICE` for third-party licenses. This project is not affiliated with the LEGO Group or Mojang.
 
 ## 许可
 

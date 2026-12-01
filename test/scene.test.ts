@@ -80,30 +80,33 @@ test("story play builds in courses, walks clear of the walls, and keeps the tree
       { kind: "ground" },
       { kind: "house", at: [0, 0] },
       { kind: "tree", at: [8, -1] },
-      { kind: "character", at: [-2.3, 5.15], to: [-0.5, 4.85] },
+      { kind: "character", at: [-5, 5.05], to: [-0.5, 4.95] },
     ],
   }, "lego", "ink", 3);
   const house = scene.blocks.filter((block) => block.tag === "house");
+  const roof = scene.blocks.filter((block) => block.tag === "roof");
   const tree = scene.blocks.filter((block) => block.tag === "tree");
   const figure = scene.blocks.filter((block) => block.tag === "character");
   assert.ok(house.length > 20 && house.length < 400);
-  assert.ok(house.every((block) => block.w <= 4 && block.d <= 2));
+  assert.ok(roof.length > 30);
+  assert.ok(roof.every((block) => block.w <= 2 && block.d <= 1));
+  assert.ok(house.every((block) => block.w <= 2 && block.d <= 1));
   assert.ok(house.some((block) => !block.transparent && block.w >= 2 && block.h > 0.8));
   assert.equal(house.filter((block) => block.lamp === "fade").length, 1);
   assert.ok(new Set(house.map((block) => block.delay?.toFixed(3))).size > 4);
   for (const a of house) for (const b of tree) assert.equal(overlaps(a, b), false);
   const dur = 9.7;
-  const roof = house.find((block) => block.y > 6) as Block;
-  assert.equal(placement(roof, house.length, 0.2, dur, "play", { x: 0, z: 0 }, beats).visible, false);
-  assert.equal(placement(roof, house.length, dur, dur, "play", { x: 0, z: 0 }, beats).visible, true);
-  const midBuild = house.map((block) => placement(block, house.length, dur * 0.2, dur, "play", { x: 0, z: 0 }, beats).visible);
+  const roofTile = roof.find((block) => block.y > 6) as Block;
+  assert.equal(placement(roofTile, roof.length, 0.2, dur, "play", { x: 0, z: 0 }, beats).visible, false);
+  assert.equal(placement(roofTile, roof.length, dur, dur, "play", { x: 0, z: 0 }, beats).visible, true);
+  const midBuild = roof.map((block) => placement(block, roof.length, dur * 0.22, dur, "play", { x: 0, z: 0 }, beats).visible);
   assert.ok(midBuild.some(Boolean) && midBuild.some((visible) => !visible));
   const torso = figure.find((block) => block.rig === "body" && block.h > 0.8) as Block;
   const leg = figure.find((block) => block.rig === "leg") as Block;
   const standing = placement(torso, 1, 0.3, dur, "play", { x: 0, z: 0 }, beats);
   const arrived = placement(torso, 1, dur * 0.8, dur, "play", { x: 0, z: 0 }, beats);
   assert.equal(standing.visible, true);
-  assert.ok(Math.hypot(arrived.x - standing.x, arrived.z - standing.z) > 0.8);
+  assert.ok(Math.hypot(arrived.x - standing.x, arrived.z - standing.z) > 3);
   assert.ok(Math.abs(arrived.x - (torso.goalX ?? 0)) < 0.08);
   assert.ok(Math.abs(arrived.z - (torso.goalZ ?? 0)) < 0.08);
   let peak = 0;

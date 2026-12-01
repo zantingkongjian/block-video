@@ -8,10 +8,56 @@
   "height": 1920,
   "fps": 30,
   "duration_s": 9.667,
-  "shots": 1,
+  "shots": [
+    {
+      "say": "天黑了。砖一块一块落下，小屋亮了起来。他走到门口停下。最后，只灭了这一盏。",
+      "start": 0,
+      "dur": 9.665
+    }
+  ],
   "captions": 5,
+  "cues": [
+    {
+      "text": "天黑了。",
+      "start": 0.42,
+      "end": 1.345
+    },
+    {
+      "text": "砖一块一块落下，",
+      "start": 1.708,
+      "end": 3.17
+    },
+    {
+      "text": "小屋亮了起来。",
+      "start": 3.295,
+      "end": 4.483
+    },
+    {
+      "text": "他走到门口停下。",
+      "start": 4.858,
+      "end": 6.42
+    },
+    {
+      "text": "最后，只灭了这一盏。",
+      "start": 6.795,
+      "end": 8.795
+    }
+  ],
   "frames": 290,
-  "wall_s": 130.44,
+  "frames_limited": false,
+  "crf": 18,
+  "planner": "storyboard",
+  "tokens": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "encoder": "none"
+  },
+  "no_tts": false,
+  "no_bed": false,
+  "seed": 3,
+  "font": "Noto Sans SC",
+  "wall_s": 164.64,
   "ffprobe": {
     "programs": [],
     "streams": [
@@ -19,6 +65,8 @@
         "codec_name": "h264",
         "width": 1080,
         "height": 1920,
+        "pix_fmt": "yuv420p",
+        "color_space": "bt709",
         "r_frame_rate": "30/1",
         "avg_frame_rate": "30/1"
       },
@@ -32,8 +80,8 @@
     ],
     "format": {
       "duration": "9.667000",
-      "size": "4243959",
-      "bit_rate": "3512120"
+      "size": "5257617",
+      "bit_rate": "4350981"
     }
   }
 }

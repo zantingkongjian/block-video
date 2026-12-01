@@ -129,6 +129,13 @@
           "items": { "type": "number" },
           "minItems": 2,
           "maxItems": 3
+        },
+        "asset": {
+          "description": "Library id. Omitted props use the default asset for kind.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9-]+$"
         }
       }
     }

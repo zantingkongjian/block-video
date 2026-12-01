@@ -1,0 +1,147 @@
+import { expandScene } from "../scene/expand.js";
+import { lightLevels, placement, resolveBeats } from "../scene/anim.js";
+import { stanceFootDrift } from "../library/gait.js";
+import type { Block, Storyboard } from "../types.js";
+import { THRESHOLDS } from "./thresholds.js";
+import type { Check } from "./types.js";
+
+function overlap(a: Block, b: Block, gap = 0.08): boolean {
+  const aw = Math.max(a.w, a.d);
+  const bw = Math.max(b.w, b.d);
+  return Math.abs(a.x - b.x) * 2 < aw + bw - gap
+    && Math.abs(a.y - b.y) * 2 < a.h + b.h - gap
+    && Math.abs(a.z - b.z) * 2 < a.d + b.d - gap;
+}
+
+function check(id: string, ok: boolean, detail: string, extra?: Partial<Check>): Check {
+  return { id, category: "stability", status: ok ? "pass" : "fail", detail, ...extra };
+}
+
+/** Geometry and timeline checks. They use the same placement and lamp functions as the renderer. */
+export function evaluateScene(board: Storyboard): Check[] {
+  const checks: Check[] = [];
+  const style = board.style ?? "lego";
+  const theme = board.theme ?? "ink";
+  board.shots.forEach((shot, index) => {
+    const dur = shot.durationHint ?? 4;
+    let scene;
+    try {
+      scene = expandScene(shot.scene, style, theme, (board.seed ?? 1) + index * 17);
+    } catch (err) {
+      checks.push(check(`shot${index}.expand`, false, err instanceof Error ? err.message : String(err)));
+      return;
+    }
+    const roof = scene.blocks.filter((block) => block.tag === "roof");
+    const badRoof = roof.filter((block) => block.w > THRESHOLDS.roofMaxW || block.d > THRESHOLDS.roofMaxD);
+    if (style === "lego" && roof.length) {
+      checks.push(check(
+        `shot${index}.roof-tiles`,
+        badRoof.length === 0,
+        badRoof.length ? `屋顶有 ${badRoof.length} 块大于 ${THRESHOLDS.roofMaxW}×${THRESHOLDS.roofMaxD}` : `屋顶 ${roof.length} 块，都不大于 ${THRESHOLDS.roofMaxW}×${THRESHOLDS.roofMaxD}`,
+      ));
+    }
+    const tree = scene.blocks.filter((block) => block.tag === "tree");
+    const solid = scene.blocks.filter((block) => block.tag === "house" || block.tag === "roof" || block.tag === "tower");
+    let treeHits = 0;
+    for (const a of tree) for (const b of solid) if (overlap(a, b)) treeHits += 1;
+    if (tree.length && solid.length) {
+      checks.push(check(`shot${index}.tree`, treeHits === 0, treeHits ? `树和建筑重叠 ${treeHits} 处` : "树没有插进屋子、屋顶或塔"));
+    }
+    const figure = scene.blocks.filter((block) => block.tag === "character");
+    const walls = scene.blocks.filter((block) => (block.tag === "house" || block.tag === "roof" || block.tag === "tower") && block.y > 0.8);
+    const mode = shot.scene.animation ?? "hold";
+    const beats = resolveBeats(shot.scene.beats);
+    if (figure.length && walls.length && (mode === "play" || mode === "hold")) {
+      let hits = 0;
+      const steps = 24;
+      for (let i = 0; i <= steps; i++) {
+        const t = (dur * i) / steps;
+        for (const part of figure) {
+          const pose = placement(part, 1, t, dur, mode, { x: 0, z: 0 }, beats);
+          const moved = { ...part, x: pose.x, y: pose.y, z: pose.z };
+          for (const wall of walls) if (overlap(moved, wall)) hits += 1;
+        }
+      }
+      checks.push(check(`shot${index}.clip`, hits === 0, hits ? `角色和墙重叠 ${hits} 次采样` : "角色没有穿墙"));
+    }
+    if (figure.length && (mode === "play" || mode === "hold")) {
+      const body = figure.find((block) => block.rig === "body" && block.h > 0.8) ?? figure[0];
+      let hidden = 0;
+      let maxJump = 0;
+      let prev: { x: number; z: number } | null = null;
+      const frames = Math.max(8, Math.round(dur * 30));
+      for (let i = 0; i <= frames; i++) {
+        const t = (dur * i) / frames;
+        const pose = placement(body, 1, t, dur, mode, { x: 0, z: 0 }, beats);
+        if (!pose.visible) hidden += 1;
+        if (prev) maxJump = Math.max(maxJump, Math.hypot(pose.x - prev.x, pose.z - prev.z));
+        prev = { x: pose.x, z: pose.z };
+      }
+      checks.push(check(`shot${index}.visible`, hidden === 0, hidden ? `角色有 ${hidden} 帧不可见` : "角色全程在"));
+      checks.push(check(
+        `shot${index}.jump`,
+        maxJump <= THRESHOLDS.jumpStudsPerFrame,
+        `单帧最大位移 ${maxJump.toFixed(3)} 凸点，上限 ${THRESHOLDS.jumpStudsPerFrame}`,
+        { value: Number(maxJump.toFixed(4)) },
+      ));
+      const dx = (body.goalX ?? body.rootX ?? body.x) - (body.rootX ?? body.x);
+      const dz = (body.goalZ ?? body.rootZ ?? body.z) - (body.rootZ ?? body.z);
+      const dist = Math.hypot(dx, dz);
+      if (body.goalX !== undefined) {
+        checks.push(check(
+          `shot${index}.walk-length`,
+          dist >= THRESHOLDS.minWalkStuds,
+          `走路 ${dist.toFixed(2)} 凸点，至少 ${THRESHOLDS.minWalkStuds}`,
+          { value: Number(dist.toFixed(3)) },
+        ));
+        const drift = stanceFootDrift(dist);
+        checks.push(check(
+          `shot${index}.foot`,
+          drift <= THRESHOLDS.footDriftStuds,
+          `支撑脚在一步内的漂移 ${drift.toFixed(4)} 凸点，上限 ${THRESHOLDS.footDriftStuds}`,
+          { value: Number(drift.toFixed(4)) },
+        ));
+        const early = placement(body, 1, beats.walk0 * dur, dur, mode, { x: 0, z: 0 }, beats);
+        const late = placement(body, 1, beats.walk1 * dur, dur, mode, { x: 0, z: 0 }, beats);
+        const moved = Math.hypot(late.x - early.x, late.z - early.z);
+        checks.push(check(
+          `shot${index}.walk-happens`,
+          moved > dist * 0.85,
+          `走步窗口内移动 ${moved.toFixed(2)} / ${dist.toFixed(2)} 凸点`,
+          { value: Number(moved.toFixed(3)) },
+        ));
+      }
+    }
+    if (mode === "play" || mode === "build") {
+      const built = scene.blocks.filter((block) => block.tag !== "ground" && block.tag !== "character" && block.tag !== "text");
+      const hiddenEarly = built.filter((block) => !placement(block, built.length, dur * 0.02, dur, mode, { x: 0, z: 0 }, beats).visible).length;
+      const hiddenLate = built.filter((block) => !placement(block, built.length, dur * 0.98, dur, mode, { x: 0, z: 0 }, beats).visible).length;
+      checks.push(check(
+        `shot${index}.build`,
+        hiddenEarly > 0 && hiddenLate === 0,
+        `开场未落地 ${hiddenEarly} 块，结束时仍藏着 ${hiddenLate} 块`,
+      ));
+    }
+    const fade = scene.blocks.some((block) => block.lamp === "fade");
+    const keep = scene.blocks.some((block) => block.lamp === "keep" || (block.emissive && block.lamp !== "fade"));
+    if (mode === "play" && (fade || keep)) {
+      const on = lightLevels("play", beats.lightsOn1 * dur, dur, beats);
+      const off = lightLevels("play", beats.lightsOut1 * dur, dur, beats);
+      checks.push(check(
+        `shot${index}.lights-on`,
+        on.glowKeep > 0.8,
+        `窗灯亮起时 glow ${on.glowKeep.toFixed(2)}`,
+        { value: Number(on.glowKeep.toFixed(3)) },
+      ));
+      if (fade) {
+        checks.push(check(
+          `shot${index}.lights-off`,
+          off.glowFade < 0.12 && off.glowKeep > 0.8,
+          `灭灯后 fade ${off.glowFade.toFixed(2)}，其余窗 ${off.glowKeep.toFixed(2)}`,
+          { value: Number(off.glowFade.toFixed(3)) },
+        ));
+      }
+    }
+  });
+  return checks;
+}

@@ -26,6 +26,8 @@ export interface Prop {
   facing?: number;
   /** Walk target for a character, [x, z] or [x, y, z]. Ignored by build. */
   to?: number[];
+  /** Library id, such as cottage or minifig. Omitted props use the kind's default. */
+  asset?: string;
 }
 
 export interface CameraSpec {

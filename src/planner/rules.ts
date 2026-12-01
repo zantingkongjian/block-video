@@ -1,4 +1,5 @@
-import type { Animation, CameraMove, Prop, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
+import type { Animation, CameraMove, SceneSpec, Shot, Storyboard, Style, ThemeName } from "../types.js";
+import { composeArc, isShortWalk, propsForSentence } from "../library/compose.js";
 
 const SPLIT = /(?<=[。！？!?])/;
 
@@ -23,17 +24,35 @@ export function planWithRules(text: string, opts?: { style?: Style; theme?: Them
   if (!sentences.length) throw new Error("文案是空的");
   const style = opts?.style ?? detectStyle(text);
   const theme = opts?.theme ?? detectTheme(text);
-  const moves: CameraMove[] = ["orbit", "dolly-in", "crane", "dolly-out", "static"];
-  const shots: Shot[] = sentences.map((say, index) => {
-    const scene = sceneFor(say, index, sentences.length);
-    return {
-      say,
-      durationHint: hintFor(say),
-      camera: { move: moves[index % moves.length], orbitDeg: 12 },
-      scene,
-    };
-  });
   const title = sentences[0].replace(/[。！？!?，,].*$/, "").slice(0, 16);
+  if (isShortWalk(normalizeScript(text), sentences.length)) {
+    const arc = composeArc(text);
+    const say = sentences.join("");
+    const shot: Shot = {
+      say,
+      durationHint: Math.max(8.2, hintFor(say)),
+      camera: arc.camera,
+      scene: { animation: arc.animation, beats: arc.beats, props: arc.props },
+    };
+    return {
+      v: 1,
+      title,
+      style: arc.style ?? style,
+      theme: arc.theme ?? theme,
+      aspect: "portrait",
+      voice: "zh-CN-YunxiNeural",
+      rate: "+0%",
+      seed: 7,
+      shots: [shot],
+    };
+  }
+  const moves: CameraMove[] = ["orbit", "dolly-in", "crane", "dolly-out", "static"];
+  const shots: Shot[] = sentences.map((say, index) => ({
+    say,
+    durationHint: hintFor(say),
+    camera: { move: moves[index % moves.length], orbitDeg: 12 },
+    scene: sceneFor(say, index, sentences.length),
+  }));
   return {
     v: 1,
     title,
@@ -59,33 +78,10 @@ export function detectTheme(text: string): ThemeName {
 }
 
 function sceneFor(say: string, index: number, total: number): SceneSpec {
-  const props: Prop[] = [{ kind: "ground" }];
-  const has = (re: RegExp) => re.test(say);
-  if (has(/城|大厦|楼群|夜景/)) {
-    props.push({ kind: "tower", at: [-5, -2], height: 9 });
-    props.push({ kind: "tower", at: [4, -3], height: 6 });
-    props.push({ kind: "house", at: [0, 0] });
-  } else if (has(/产品|相机|发布|新品|方寸/)) {
-    props.push({ kind: "platform", at: [0, 0] });
-  } else if (has(/山/)) {
-    props.push({ kind: "hill", at: [-4, -2] });
-    props.push({ kind: "house", at: [2, 1] });
-  } else if (has(/屋|房|家|灯|小屋/)) {
-    props.push({ kind: "house", at: [0, 0] });
-  } else {
-    props.push({ kind: "platform", at: [0, 0] });
-  }
-  if (has(/树|林|森/)) props.push({ kind: "tree", at: [8, -1] });
-  if (has(/水|海|河|湖/)) props.push({ kind: "water", at: [6, -2] });
-  if (has(/路|街|方向/)) props.push({ kind: "path", at: [-1, 3] });
-  if (has(/人|他|她|我|你/)) props.push({ kind: "character", at: [-1.5, 6] });
-  const num = say.match(/\d+/);
-  if (num && has(/件|个|盏|只留|数字/)) {
-    props.push({ kind: "text", text: num[0], at: [3, 3, -1], color: "#e0a15c" });
-  }
+  const props = propsForSentence(say);
   let animation: Animation = index === 0 ? "build" : "hold";
-  if (index === total - 1 && has(/留|盏|灯/)) animation = "hold";
-  if (has(/塌|倒掉|碎|炸开|崩/)) animation = "collapse";
+  if (index === total - 1 && /留|盏|灯/.test(say)) animation = "hold";
+  if (/塌|倒掉|碎|炸开|崩/.test(say)) animation = "collapse";
   return { animation, props };
 }
 

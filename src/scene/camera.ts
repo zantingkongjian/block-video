@@ -220,7 +220,7 @@ function aimFor(move: CameraBeat["move"], _subject: string | undefined): Aim {
     return { fov: 32, pad: 2.25, elev: 0.44, yaw: 0.72, minDist: 9, maxDist: 48, lift: 0.14 };
   }
   if (move === "follow") {
-    return { fov: 36, pad: 3.6, elev: 0.36, yaw: 0.72, minDist: 22, maxDist: 46, lift: 0.02 };
+    return { fov: 38, pad: 4.2, elev: 0.62, yaw: 0.55, minDist: 34, maxDist: 52, lift: 0.02 };
   }
   return { fov: 34, pad: 1.25, elev: 0.5, yaw: 0.72, minDist: 16, maxDist: 60, lift: 0.04 };
 }

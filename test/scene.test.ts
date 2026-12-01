@@ -172,6 +172,8 @@ test("a walk camera holds, glances for a reason, and does not jump", () => {
   assert.ok(path.some((beat) => beat.move === "close" && beat.subject === "sitter"));
   assert.ok(!path.some((beat) => beat.subject === "knee"));
   const blocks = expandScene(shot.scene, "lego", board.theme ?? "paper", board.seed ?? 1).blocks;
+  assert.ok(!blocks.some((block) => block.tag === "scenery"), "default walk stays on one plate");
+  assert.ok(blocks.filter((block) => block.tag === "ground").every((block) => Math.abs(block.x) + block.w / 2 < 16));
   const dur = shot.durationHint ?? 8;
   const aspect = 1080 / 1920;
   const sitter = path.find((beat) => beat.subject === "sitter");

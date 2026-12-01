@@ -108,7 +108,7 @@ node dist/cli.js render examples/dusk.txt -o examples/sample/dusk.mp4 --crf 18
 
 `examples/dusk.txt` 用的是塔、路、树和方块人，不是夜里那间小屋。成片在 [examples/sample/dusk.mp4](examples/sample/dusk.mp4)（7.4 秒）。这台机器上渲了 85 秒，评估通过，规则分镜 token 为 0。
 
-同一条命令也可以吃一段更长的口播。`examples/zanting-walk.txt` 是五句户外走路。改规划器之前，规则分镜把它切成五镜夜景展台（[examples/sample/zanting-walk.baseline.mp4](examples/sample/zanting-walk.baseline.mp4)，21.1 秒，约 7.0 MB，墙钟 259 秒，评估 21 项通过）。现在收成一镜。镜头默认跟着人停住；文案说到车时看一眼车，说到有人说话时靠近那个坐着的人，看完就回到跟拍。不去贴膝盖。地面铺到镜头看得到的地方，近处是带凸点的板，远处还有树和几间简单的房子。积木人走 5.55 凸点，摆动的脚离地 0.21 凸点。成片是 [examples/sample/zanting-walk.mp4](examples/sample/zanting-walk.mp4)（19.5 秒，约 14.2 MB，1080×1920，30fps，H.264 `yuv420p` bt709）。这台机器上渲了 250 秒。上一版空一些的地面是 229 秒，再往前大约也是 250 秒。多出来的房子、树和路人让这一版回到 250 秒，评估 40 项通过，规则分镜 token 为 0。口播一个字没改。开场静帧在 [examples/sample/zanting-walk-open.jpg](examples/sample/zanting-walk-open.jpg)，说话的人在 [examples/sample/zanting-walk-sit.jpg](examples/sample/zanting-walk-sit.jpg)。上一版固定全景留在 `examples/sample/zanting-walk.wide.mp4`。
+同一条命令也可以吃一段更长的口播。`examples/zanting-walk.txt` 是五句户外走路。改规划器之前，规则分镜把它切成五镜夜景展台（[examples/sample/zanting-walk.baseline.mp4](examples/sample/zanting-walk.baseline.mp4)，21.1 秒，约 7.0 MB，墙钟 259 秒，评估 21 项通过）。现在收成一镜。镜头默认跟着人停住；文案说到车时看一眼车，说到有人说话时靠近那个坐着的人，看完就回到跟拍。不去贴膝盖。画面是一块底板，边缘露在空地上：走路的人、车、坐着的人、一棵树、一小片花。积木人走 5.55 凸点，摆动的脚离地 0.21 凸点。成片是 [examples/sample/zanting-walk.mp4](examples/sample/zanting-walk.mp4)（19.5 秒，1080×1920，30fps，H.264 `yuv420p` bt709）。这台机器上渲了 193 秒。铺了街区的那一版是 250 秒。评估 40 项通过，规则分镜 token 为 0。口播一个字没改。开场静帧在 [examples/sample/zanting-walk-open.jpg](examples/sample/zanting-walk-open.jpg)，说话的人在 [examples/sample/zanting-walk-sit.jpg](examples/sample/zanting-walk-sit.jpg)。上一版固定全景留在 `examples/sample/zanting-walk.wide.mp4`。
 
 ```bash
 node dist/cli.js render examples/zanting-walk.txt -o examples/sample/zanting-walk.mp4 --crf 18
@@ -308,7 +308,7 @@ GitHub Actions（`.github/workflows/ci.yml`）会装 ffmpeg、Playwright Chromiu
 - 中文词边界有时是词、有时是字，字幕行会按 14 字再切。
 - 程序化 LDraw 只覆盖常见砖和板，而且原点约定不同于官方零件。完整库是可选路径。
 - 在线 TTS 需要网络；失败时改用 `--no-tts`。
-- 远处地面铺到大约 52 凸点，是几块大板，凸点在贴图上，近处底板仍是真凸点。远处的棚屋、小树、树篱、路灯来自素材库里的 kit，不是把目录里每一件都放进画面。零件总数见 `node dist/cli.js library`，不到 200，是为了软件渲染还跑得动。
+- 默认户外走路是一块核心底板，不自动铺远地，也不在周围摆街区。街景 kit 留在库里。零件总数见 `node dist/cli.js library`。
 - 和乐高集团、Mojang、微软都没有关系。
 
 ## English

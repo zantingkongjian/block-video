@@ -338,7 +338,7 @@ async function main(): Promise<void> {
   if (font && cues.length) {
     vf.push(`ass=${filterPath(path.join(work, "subs.ass"))}:fontsdir=${filterPath(path.dirname(font.file))}`);
   }
-  vf.push("format=yuv420p");
+  vf.push("scale=in_range=pc:out_range=tv,format=yuv420p");
   await ffmpeg([
     "-framerate", String(fmt.fps),
     "-start_number", "0",
@@ -351,6 +351,7 @@ async function main(): Promise<void> {
     "-profile:v", "high",
     "-preset", "slow",
     "-pix_fmt", "yuv420p",
+    "-color_range", "tv",
     "-crf", String(flags.crf ?? 18),
     "-colorspace", "bt709",
     "-color_primaries", "bt709",

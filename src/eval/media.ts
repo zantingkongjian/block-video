@@ -42,8 +42,10 @@ export function judgeProbe(probe: Probe, expect: { width: number; height: number
   out.push(check("duration", "stability", Math.abs(duration - expect.duration) <= THRESHOLDS.durationSlackS,
     `文件 ${duration.toFixed(3)}s，报告 ${expect.duration.toFixed(3)}s，容差 ${THRESHOLDS.durationSlackS}s`,
     { value: duration }));
-  out.push(check("codec", "picture", video?.codec_name === "h264" && video?.pix_fmt === "yuv420p",
-    `${video?.codec_name ?? "无"} ${video?.pix_fmt ?? "无像素格式"}`));
+  const pix = video?.pix_fmt ?? "";
+  const pixOk = pix === "yuv420p" || pix === "yuvj420p";
+  out.push(check("codec", "picture", video?.codec_name === "h264" && pixOk,
+    `${video?.codec_name ?? "无"} ${pix || "无像素格式"}。yuv420p 与 yuvj420p 都是 4:2:0；后者是 JPEG 全幅标记`));
   out.push(check("audio", "picture", Boolean(audio), audio ? `${audio.codec_name} ${audio.sample_rate ?? ""}` : "没有音轨"));
   out.push(check("size", "picture", video?.width === expect.width && video?.height === expect.height,
     `${video?.width ?? 0}×${video?.height ?? 0}，期望 ${expect.width}×${expect.height}`));

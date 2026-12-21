@@ -38,9 +38,10 @@ Third-party software and assets
   scripts/tts_edge.py is an original helper that calls the public Python API
   when the package is installed. The default voice path uses Microsoft’s
   online Edge neural voices. Those voices are a networked service; their
-  commercial-use terms are not clear. Render with --no-tts and your own
-  audio if you need a license you control. Do not treat this repository as
-  granting any right to the online voices.
+  commercial-use terms are not clear. A local demo does not need this
+  package: render with --no-tts, or pass --audio with your own recording
+  or a commercial TTS export. Do not treat this repository as granting
+  any right to the online voices.
 
 - Noto Sans SC / Noto Sans CJK (SIL Open Font License 1.1)
   https://github.com/notofonts/noto-cjk

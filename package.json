@@ -1,7 +1,20 @@
 {
   "name": "block-video",
   "version": "1.2.0",
-  "description": "Turn a short script into a Lego-brick or voxel short video. Storyboard in, MP4 out. No LLM required.",
+  "description": "Deterministic 3D brick short-video engine for AI agents and creators, with a built-in quality eval gate.",
+  "keywords": [
+    "short-video",
+    "lego",
+    "brick",
+    "voxel",
+    "threejs",
+    "tts",
+    "storyboard",
+    "eval",
+    "ai-agents",
+    "narration"
+  ],
+  "homepage": "https://github.com/zantingkongjian/block-video#readme",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -13,7 +26,11 @@
     "scripts",
     "prompts",
     "examples",
+    "docs",
     "README.md",
+    "README.zh-CN.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
     "LICENSE",
     "NOTICE"
   ],

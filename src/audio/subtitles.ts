@@ -9,10 +9,11 @@ export function groupCues(words: Word[], maxChars = 14): Cue[] {
   const length = () => cur.reduce((n, w) => n + [...w.w].length, 0);
   const flush = () => {
     if (!cur.length) return;
+    const latin = cur.some((word) => /[A-Za-z]/.test(word.w));
     cues.push({
       start: Math.max(0, cur[0].s - 0.04),
       end: cur[cur.length - 1].e + 0.16,
-      text: cur.map((w) => w.w).join(""),
+      text: cur.map((w) => w.w).join(latin ? " " : ""),
     });
     cur = [];
   };
@@ -46,8 +47,12 @@ function splitWord(word: Word, maxChars: number): Word[] {
   return out;
 }
 
-export function cuesForShots(shots: Array<{ words: Word[] }>, maxChars = 14): Cue[] {
-  return shots.flatMap((s) => groupCues(s.words, maxChars));
+export function cuesForShots(shots: Array<{ words: Word[]; say?: string }>, maxChars = 14): Cue[] {
+  return shots.flatMap((shot) => {
+    const latin = (shot.say?.match(/[A-Za-z]/g) ?? shot.words.map((word) => word.w).join("").match(/[A-Za-z]/g) ?? []).length;
+    const cjk = (shot.say?.match(/[\u3400-\u9fff]/g) ?? []).length;
+    return groupCues(shot.words, latin > cjk ? Math.max(maxChars, 32) : maxChars);
+  });
 }
 
 function assTime(sec: number): string {

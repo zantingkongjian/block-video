@@ -31,6 +31,14 @@ export function withPunctuation(say: string, words: Word[]): Word[] {
 
 /** Even timings when there is no TTS word boundary. */
 export function syntheticWords(say: string, voiceDur: number): Word[] {
+  const latin = (say.match(/[A-Za-z]/g) ?? []).length;
+  const cjk = (say.match(/[\u3400-\u9fff]/g) ?? []).length;
+  if (latin > cjk) {
+    const tokens = say.trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return [];
+    const slice = voiceDur / tokens.length;
+    return tokens.map((token, i) => ({ w: token, s: i * slice, e: (i + 1) * slice }));
+  }
   const chars = [...say.replace(/\s/g, "")];
   if (!chars.length) return [];
   const slice = voiceDur / chars.length;

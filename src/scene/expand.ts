@@ -48,6 +48,12 @@ export function expandScene(scene: SceneSpec | undefined, style: Style, themeNam
     const wall = prop.color || C.wall;
     const roof = prop.roof || C.roof;
     useAsset(prop);
+    const kitId = prop.asset && kitRecipe(prop.asset) ? prop.asset : undefined;
+    if (kitId) {
+      if (style === "voxel") addKitVoxel(cells, x, z);
+      else placeKit(direct, kitId, x, z, C, "kit");
+      continue;
+    }
     switch (prop.kind) {
       case "ground":
         addGround(cells, style, x, z, prop.size ?? 1, C);
@@ -235,6 +241,7 @@ function placeKit(
   x: number,
   z: number,
   C: ReturnType<typeof themeByName>["colors"],
+  tag = "scenery",
 ): void {
   const recipe = kitRecipe(id);
   if (!recipe) return;
@@ -250,7 +257,7 @@ function placeKit(
       h: size.h,
       color: inkOf(piece, C),
       shape: size.shape,
-      tag: "scenery",
+      tag,
       order: 0,
     });
   }
@@ -728,6 +735,13 @@ function addPlatformLego(cells: Cell[], direct: Block[], ox: number, oz: number,
     color: C.screen, shape: "box", emissive: C.screen, transparent: true, tag: "platform", order: 0,
   });
   direct.push({ x: ox, y: by + 0.58, z: oz + 0.95, w: 0.55, h: 0.55, d: 0.2, color: "#1a1c20", shape: "studded", tag: "platform", order: 0 });
+}
+
+function addKitVoxel(cells: Cell[], ox: number, oz: number): void {
+  const ix = Math.round(ox);
+  const iz = Math.round(oz);
+  cells.push({ x: ix, z: iz, wy: 0.5, unit: "cube", color: "#fff", voxel: "plank", tag: "kit" });
+  cells.push({ x: ix, z: iz, wy: 1.5, unit: "cube", color: "#fff", voxel: "plank", tag: "kit" });
 }
 
 function addPlatformVoxel(cells: Cell[], ox: number, oz: number, C: ReturnType<typeof themeByName>["colors"]): void {

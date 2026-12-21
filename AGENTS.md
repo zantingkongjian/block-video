@@ -4,7 +4,7 @@
 
 按这个顺序读，然后照着做：
 
-1. [README.md](README.md)：怎么构建，CLI 有哪些命令。默认规则分镜不需要 API key。
+1. [README.md](README.md) or [README.zh-CN.md](README.zh-CN.md)：怎么构建，CLI 有哪些命令。默认规则分镜不需要 API key。本地演示用 `--no-tts`。
 2. [docs/workflow.md](docs/workflow.md)：从定稿文案到可交付成片的步骤，以及什么是自动的、什么必须人点头。
 3. [docs/quality.md](docs/quality.md)：一句变化、默认不动的镜头、动机、留白、静音测试、看得清的近景。不要用「电影感」当通过条件。
 4. `prompts/plan.md`：只有在明确使用 `--planner llm` 时才需要。模型只能交 storyboard JSON。

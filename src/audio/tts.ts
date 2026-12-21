@@ -31,7 +31,7 @@ export async function synthesize(text: string, voice: string, rate: string, cach
     "--words", wordsPath,
   ]);
   if (!existsSync(audioPath) || !existsSync(wordsPath)) {
-    throw new Error("edge-tts 没有写出音频。确认已安装 Python 包 edge-tts，或改用 --no-tts");
+    throw new Error("edge-tts did not write audio. Install the optional GPL-3.0 package with `pip install edge-tts`, or render with --no-tts / --audio. See NOTICE.");
   }
   return { audioPath, words: JSON.parse(readFileSync(wordsPath, "utf8")) as Word[], cached: false };
 }
@@ -44,7 +44,7 @@ function run(cmd: string, args: string[]): Promise<void> {
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`TTS 失败 (${code}): ${err.slice(-800)}`));
+      else reject(new Error(`TTS failed (${code}): ${err.slice(-800)}\nUse --no-tts for silent timing, or --audio with your own track. edge-tts is optional and not required for a local demo.`));
     });
   });
 }

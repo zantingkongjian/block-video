@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { parseStoryboard } from "../src/schema.js";
-import { normalizeScript, planWithRules } from "../src/planner/rules.js";
+import { normalizeScript, packShots, planWithRules, splitSentences } from "../src/planner/rules.js";
+import { extractJsonObject } from "../src/planner/llm.js";
 import { kneeFlexRange, rigidSole, sitPose, stanceFootDrift, swingFootClearance, swingSoleMin } from "../src/library/gait.js";
 import { WALKER } from "../src/library/catalog.js";
 import { skyBlend, vehicleProgress } from "../src/scene/anim.js";
@@ -106,6 +107,74 @@ test("open-walk keywords are generic and a built scene stays sentence by sentenc
     assert.ok(path.every((beat) => (beat.motivation ?? "").length >= 2));
   }
   assert.ok(built.shots.some((shot) => shot.camera?.path?.some((beat) => beat.move === "glance" || beat.move === "close")));
+});
+
+test("Chinese and English arbitrary scripts keep every sentence and avoid a podium fallback", () => {
+  const zh = "清晨我在书房摊开笔记本。窗外有一点阳光。咖啡凉了，我还是把这一步写完。出门沿着小路走到公园。树下有人在长椅上休息。今天只做完一件事。";
+  const en = "At dawn I open a notebook on the desk. The lamp is still warm. I take a coffee to the table and finish one step. Then I walk through the park. Someone is sitting by the flowers. The city horizon can wait.";
+  for (const text of [zh, en]) {
+    const board = planWithRules(text);
+    parseStoryboard(board);
+    assert.equal(normalizeScript(board.shots.map((shot) => shot.say).join("")), normalizeScript(text));
+    const kinds = board.shots.flatMap((shot) => (shot.scene.props ?? []).map((prop) => prop.kind));
+    const assets = board.shots.flatMap((shot) => (shot.scene.props ?? []).map((prop) => prop.asset));
+    assert.ok(!assets.includes("podium"), text);
+    assert.ok(kinds.includes("ground"));
+    const fails = evaluateScene(board).filter((item) => item.status === "fail");
+    assert.deepEqual(fails.map((item) => `${item.id} ${item.detail}`), []);
+  }
+  const zhBoard = planWithRules(zh);
+  const enBoard = planWithRules(en);
+  const zhAssets = new Set(zhBoard.shots.flatMap((shot) => (shot.scene.props ?? []).map((prop) => prop.asset)));
+  const enAssets = new Set(enBoard.shots.flatMap((shot) => (shot.scene.props ?? []).map((prop) => prop.asset)));
+  assert.ok(zhAssets.has("crate") || zhAssets.has("bench") || zhAssets.has("cottage"));
+  assert.ok(enAssets.has("crate") || enAssets.has("bench") || enAssets.has("oak") || enAssets.has("lane"));
+  assert.equal(enBoard.voice, "en-US-JennyNeural");
+  assert.ok((enBoard.change ?? "").includes("so"));
+});
+
+test("scripts longer than eight sentences keep the later lines", () => {
+  const lines = [
+    "第一句只把灯留在屋里。",
+    "第二句走到路口。",
+    "第三句看见一棵树。",
+    "第四句听见有人说话。",
+    "第五句经过一张长椅。",
+    "第六句水面很静。",
+    "第七句山在远处。",
+    "第八句城市还亮着。",
+    "第九句我在书桌前停住。",
+    "第十句把咖啡放下。",
+  ];
+  const text = lines.join("");
+  assert.ok(splitSentences(text).length > 8);
+  const board = planWithRules(text);
+  parseStoryboard(board);
+  const joined = normalizeScript(board.shots.map((shot) => shot.say).join(""));
+  assert.equal(joined, normalizeScript(text));
+  assert.ok(joined.includes("第十句"));
+  assert.ok(board.shots.length >= 8);
+  const assets = board.shots.flatMap((shot) => (shot.scene.props ?? []).map((prop) => prop.asset));
+  assert.ok(!assets.every((id) => id === "baseplate" || id === "podium"));
+});
+
+test("English sentences split on periods and pack when there are more than sixteen", () => {
+  const text = Array.from({ length: 18 }, (_, i) => `This is sentence ${i + 1} about a quiet park.`).join(" ");
+  const sentences = splitSentences(text);
+  assert.equal(sentences.length, 18);
+  const packed = packShots(sentences);
+  assert.ok(packed.length <= 16);
+  const board = planWithRules(text);
+  parseStoryboard(board);
+  assert.equal(normalizeScript(board.shots.map((shot) => shot.say).join("")), normalizeScript(text));
+  assert.ok(board.shots.length <= 16);
+  assert.ok(!board.shots.some((shot) => (shot.scene.props ?? []).some((prop) => prop.asset === "podium")));
+});
+
+test("llm json repair strips fences and extracts the object", () => {
+  const raw = "```json\n{\"v\":1,\"ok\":true}\n```";
+  assert.deepEqual(extractJsonObject(raw), { v: 1, ok: true });
+  assert.deepEqual(extractJsonObject("note {\"v\":1} trailing"), { v: 1 });
 });
 
 test("a plan without a change sentence fails the craft check", () => {

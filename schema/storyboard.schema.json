@@ -22,7 +22,7 @@
       "type": "string",
       "minLength": 8,
       "maxLength": 80,
-      "description": "One sentence: who encounters what, therefore what the picture does. Must include 所以. See docs/quality.md."
+      "description": "One sentence: who encounters what, therefore what the picture does. Must include 所以, so, or therefore. See docs/quality.md."
     },
     "shots": {
       "type": "array",
@@ -37,7 +37,7 @@
       "additionalProperties": false,
       "required": ["say", "scene"],
       "properties": {
-        "say": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "say": { "type": "string", "minLength": 1, "maxLength": 800 },
         "durationHint": {
           "type": "number",
           "minimum": 0.4,

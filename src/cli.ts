@@ -81,35 +81,42 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
     },
   });
   if (values.help || positionals.length === 0) {
-    console.log(`block-video — 文案 / 分镜 JSON → 乐高或体素竖屏短视频
+    console.log(`block-video — script or storyboard JSON to a Lego-brick or voxel MP4
 
-用法
+Usage
   node dist/cli.js render <storyboard.json|script.txt> -o out.mp4
-  node dist/cli.js plan <script.txt> -o storyboard.json
-  node dist/cli.js still <storyboard.json> --at 2.5 -o frame.jpg
-  node dist/cli.js eval <storyboard.json> --video out.mp4
+  node dist/cli.js plan   <script.txt> -o storyboard.json
+  node dist/cli.js still  <storyboard.json|script.txt> --at 2.5 -o frame.jpg
+  node dist/cli.js eval   <storyboard.json> --video out.mp4
   node dist/cli.js tokens <script.txt|storyboard.json>
   node dist/cli.js library
 
-常用参数
+Audio (edge-tts is optional)
+  --no-tts                    silent / mock timing from durationHint; no Python, no network
+  --audio file.wav            your own narration or a commercial TTS export; subtitles still burn in
+  Default voice tries optional edge-tts (GPL-3.0). Those online voices have unclear commercial terms.
+
+Common flags
   --style lego|voxel          --theme ink|paper|dusk|studio|morning|overcast
   --aspect portrait|landscape --fps 30 --width --height
   --quality draft|standard|high
-  --no-tts                    不联网配音，用 durationHint 计时
-  --audio file.wav            用已有音轨，仍生成字幕
-  --no-bed                    不要程序铺底
-  --voice zh-CN-YunxiNeural   --rate +0%
-  --planner rules|llm         仅对 .txt 生效
-  --frames N                  只渲前 N 帧（冒烟）
-  --shot N                    只渲第 N 镜（从 0 起）
-  --split                     另存每镜一个 mp4
+  --no-bed                    skip the synthesized bed
+  --voice NAME                default zh-CN-YunxiNeural, or en-US-JennyNeural for English scripts
+  --rate +0%
+  --planner rules|llm         .txt only. rules spends 0 tokens
+  --frames N                  first N frames, for smoke tests
+  --shot N                    one shot, 0-based
+  --split                     also write one mp4 per shot
   --crf 18 --font file.otf --ldraw dir --cache dir
   --keep-frames --seed 1 --no-eval
 
-render 结束后会跑评估。评估失败则退出码为 1。--no-eval 可跳过。
+render runs eval afterwards. A failing gate exits 1. --no-eval skips it.
 
-环境变量（可选，不设则走规则分镜，token 为 0）
-  BLOCK_VIDEO_LLM_BASE  BLOCK_VIDEO_LLM_KEY  BLOCK_VIDEO_LLM_MODEL
+Optional LLM planner (otherwise rules, 0 tokens)
+  BLOCK_VIDEO_LLM_BASE   or OPENAI_BASE_URL
+  BLOCK_VIDEO_LLM_KEY    or OPENAI_API_KEY
+  BLOCK_VIDEO_LLM_MODEL  or OPENAI_MODEL
+  Malformed model JSON is repaired once, then the rules planner is used.
 `);
     process.exit(values.help ? 0 : 1);
   }
@@ -167,8 +174,14 @@ async function loadBoard(input: string, flags: Flags): Promise<Loaded> {
   if (planner === "llm") {
     const planned = await planWithLlm(text);
     board = planned.board;
-    usage = { planner: "llm", prompt: planned.promptTokens, completion: planned.completionTokens, encoder: "api" };
-    console.log(`[plan] llm tokens in ${planned.promptTokens} out ${planned.completionTokens}`);
+    usage = {
+      planner: "llm",
+      prompt: planned.promptTokens,
+      completion: planned.completionTokens,
+      encoder: planned.fallback ? "none" : "api",
+    };
+    if (planned.fallback) console.warn(`[plan] llm fallback to rules (${planned.reason ?? "invalid output"})`);
+    else console.log(`[plan] llm tokens in ${planned.promptTokens} out ${planned.completionTokens}`);
   } else {
     board = planWithRules(text, {
       style: flags.style === "voxel" || flags.style === "lego" ? flags.style : undefined,

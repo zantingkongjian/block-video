@@ -22,6 +22,18 @@ test("catalog lists primitives and kits, and does not count recolors", () => {
   assert.ok(!ASSETS.some((asset) => asset.id === "navy" || asset.id === "rust"));
 });
 
+test("catalog kits placed as props render as bricks, not as a podium", () => {
+  const scene = expandScene({
+    props: [
+      { kind: "ground", asset: "baseplate" },
+      { kind: "platform", asset: "crate", at: [1.6, 1.2] },
+      { kind: "platform", asset: "lamp-post", at: [-4.2, 2.4] },
+    ],
+  }, "lego", "paper", 2);
+  assert.ok(scene.blocks.some((block) => block.tag === "kit"));
+  assert.ok(!scene.blocks.some((block) => block.tag === "platform"));
+});
+
 test("lego house expands to studded bricks inside a sane bound", () => {
   const a = expandScene({
     animation: "build",

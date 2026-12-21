@@ -25,7 +25,7 @@ node dist/cli.js tokens  <script.txt|storyboard.json>
 node dist/cli.js library
 ```
 
-`render` 默认接着跑 `eval`。评估失败则退出码为 1。`--planner` 默认是 `rules`。只有显式 `--planner llm` 且设置了 `BLOCK_VIDEO_LLM_BASE`、`BLOCK_VIDEO_LLM_KEY`、`BLOCK_VIDEO_LLM_MODEL` 时才打网络。提示词只有 `prompts/plan.md`，模型只能交 storyboard JSON。
+`render` 默认接着跑 `eval`。评估失败则退出码为 1。`--planner` 默认是 `rules`。中英文口播都可以。只有显式 `--planner llm` 且设置了 `BLOCK_VIDEO_LLM_BASE`、`BLOCK_VIDEO_LLM_KEY`、`BLOCK_VIDEO_LLM_MODEL`（或对应的 `OPENAI_*`）时才打网络。提示词只有 `prompts/plan.md`，模型只能交 storyboard JSON。损坏的 JSON 会先修一次，再退回规则分镜。没有 `edge-tts` 时用 `--no-tts` 或 `--audio`。
 
 ## 步骤
 

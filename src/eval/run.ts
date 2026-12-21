@@ -52,14 +52,14 @@ export function summarize(checks: Check[]): { ok: boolean; summary: string } {
 /** Fail when the plan has no one-sentence change. Technical gates do not replace this. */
 export function judgeChange(board: Storyboard): Check {
   const change = (board.change ?? "").trim();
-  const ok = change.length >= 8 && change.includes("所以");
+  const ok = change.length >= 8 && (change.includes("所以") || /\bso\b/i.test(change) || /\btherefore\b/i.test(change));
   return {
     id: "change",
     category: "script",
     status: ok ? "pass" : "fail",
     detail: ok
       ? change
-      : "change 为空或不合格。写成一句：谁遇见什么，所以画面怎样。空字符串算失败。见 docs/quality.md。",
+      : "change 为空或不合格。写成一句：谁遇见什么，所以画面怎样。英文可用 so / therefore。空字符串算失败。见 docs/quality.md。",
   };
 }
 

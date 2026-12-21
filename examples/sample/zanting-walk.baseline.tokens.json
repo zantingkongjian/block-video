@@ -1,0 +1,17 @@
+{
+  "input": "examples/zanting-walk.txt",
+  "rules": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "encoder": "none",
+    "note": "规则分镜在本地跑，不调用模型。"
+  },
+  "llm_if_enabled": {
+    "prompt": 630,
+    "completion": 481,
+    "total": 1111,
+    "encoder": "cl100k_base",
+    "note": "prompt 是 prompts/plan.md 填入文案后的全文。completion 是规则分镜写出的 JSON.stringify 结果，一份能通过 schema 的完成内容，不是在线接口的账单。空白会再多几个 token。设置了 BLOCK_VIDEO_LLM_* 时，成片报告改用接口返回的 usage。"
+  }
+}

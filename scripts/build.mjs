@@ -8,7 +8,7 @@ await esbuild.build({
   format: 'esm',
   target: 'node20',
   outfile: 'dist/cli.js',
-  external: ['playwright', 'ajv'],
+  external: ['playwright', 'ajv', 'js-tiktoken'],
   banner: { js: '#!/usr/bin/env node' },
   sourcemap: true,
   logLevel: 'info',

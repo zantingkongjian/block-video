@@ -1,7 +1,7 @@
 export type Style = "lego" | "voxel";
-export type ThemeName = "ink" | "paper" | "dusk" | "studio";
-export type CameraMove = "dolly-in" | "dolly-out" | "orbit" | "crane" | "static";
-export type Animation = "build" | "hold" | "collapse" | "explode";
+export type ThemeName = "ink" | "paper" | "dusk" | "studio" | "morning" | "overcast";
+export type CameraMove = "dolly-in" | "dolly-out" | "orbit" | "crane" | "static" | "reveal";
+export type Animation = "build" | "hold" | "collapse" | "explode" | "play";
 export type PropKind =
   | "ground"
   | "house"
@@ -12,7 +12,10 @@ export type PropKind =
   | "platform"
   | "path"
   | "water"
-  | "hill";
+  | "hill"
+  | "vehicle"
+  | "flora"
+  | "seat";
 export type Quality = "draft" | "standard" | "high";
 
 export interface Prop {
@@ -24,12 +27,44 @@ export interface Prop {
   color?: string;
   roof?: string;
   facing?: number;
+  /** Walk target for a character, [x, z] or [x, y, z]. Ignored by build. */
+  to?: number[];
+  /** Library id, such as cottage or minifig. Omitted props use the kind's default. */
+  asset?: string;
+  /** stand keeps the walk or idle pose. sit flexes hips and knees onto a seat. */
+  pose?: "stand" | "sit";
+  /** Clothing palette id: navy, rust, or moss. Walker figures only. */
+  outfit?: string;
+}
+
+export type CameraBeatMove = "establish" | "follow" | "close" | "glance";
+
+/** One sample on a continuous camera path. `at` is a fraction of the shot. */
+export interface CameraBeat {
+  at: number;
+  move: CameraBeatMove;
+  /** scene, walker, sitter, car, tree, flora, grove, house, tower, lamp, or podium. */
+  subject?: string;
+  /** Distance multiplier. Above 1 is wider. */
+  tightness?: number;
+  /** Why the camera is here. One short phrase. Required on every beat. */
+  motivation?: string;
 }
 
 export interface CameraSpec {
   move?: CameraMove;
   orbitDeg?: number;
   dolly?: number;
+  /** Eased path. When present it replaces the single move. */
+  path?: CameraBeat[];
+}
+
+/** Fractions of the shot, each pair [start, end] in 0..1. */
+export interface Beats {
+  build?: number[];
+  walk?: number[];
+  lightsOn?: number[];
+  lightsOut?: number[];
 }
 
 export interface SceneSpec {
@@ -37,6 +72,13 @@ export interface SceneSpec {
   seed?: number;
   props?: Prop[];
   ldraw?: string;
+  /** Timing for animation "play". Omitted pairs use restrained defaults. */
+  beats?: Beats;
+  /**
+   * Sky samples across the shot, in order. One entry stays put.
+   * Several entries are blended by the same clock as the lamps.
+   */
+  light?: ThemeName[];
 }
 
 export interface Shot {
@@ -58,6 +100,11 @@ export interface Storyboard {
   width?: number;
   height?: number;
   seed?: number;
+  /**
+   * One sentence: who encounters what, therefore what the picture does.
+   * See docs/quality.md. The rules planner fills this. Empty fails eval.
+   */
+  change?: string;
   shots: Shot[];
 }
 
@@ -69,12 +116,29 @@ export interface Block {
   h: number;
   d: number;
   color: string;
-  shape: "studded" | "box";
+  shape: "studded" | "box" | "round" | "cone";
   voxel?: string;
   emissive?: string;
   transparent?: boolean;
   tag?: string;
   order: number;
+  /** 0..1 start within a build, assigned from courses so pieces stagger. */
+  delay?: number;
+  /** One window uses "fade" so a play shot can turn a single light off. */
+  lamp?: "keep" | "fade";
+  rig?: "body" | "leg" | "arm" | "wheel" | "thigh" | "shin" | "foot" | "upper-arm" | "forearm" | "hat" | "bag" | "hip-ball" | "knee-ball" | "elbow-ball";
+  /** Sit keeps hips and knees flexed instead of walking. */
+  pose?: "stand" | "sit";
+  /** 0 or 1, opposite sides of a walk cycle. */
+  phase?: number;
+  /** Local Y of the swing pivot, relative to the block centre. */
+  joint?: number;
+  rootX?: number;
+  rootZ?: number;
+  localX?: number;
+  localZ?: number;
+  goalX?: number;
+  goalZ?: number;
 }
 
 export interface TextMark {
@@ -145,5 +209,8 @@ export interface Palette {
     stone: string;
     plank: string;
     sand: string;
+    car: string;
+    bloom: string;
+    petal: string;
   };
 }

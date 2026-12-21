@@ -23,6 +23,11 @@ Third-party software and assets
   https://github.com/ajv-validator/ajv
   Used to validate storyboard JSON against schema/storyboard.schema.json.
 
+- js-tiktoken (MIT)
+  https://github.com/dqbd/tiktoken
+  Used only to count cl100k tokens for the optional LLM planner prompt.
+  No model is called unless BLOCK_VIDEO_LLM_* is set.
+
 - FFmpeg (external program; typical builds are LGPL and/or GPL)
   https://ffmpeg.org
   Invoked as a subprocess to encode H.264, AAC, burn ASS subtitles, and mix

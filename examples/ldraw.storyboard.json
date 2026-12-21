@@ -11,22 +11,39 @@
     {
       "say": "两块积木，就能立住。",
       "durationHint": 3,
-      "camera": { "move": "orbit", "orbitDeg": 16 },
+      "camera": {
+        "move": "orbit",
+        "orbitDeg": 16
+      },
       "scene": {
         "animation": "build",
-        "props": [{ "kind": "ground", "size": 0.7 }],
+        "props": [
+          {
+            "kind": "ground",
+            "size": 0.7
+          }
+        ],
         "ldraw": "0 procedural bricks, origin at the part centre, Y down\n1 4 0 -12 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 14 50 -12 30 1 0 0 0 1 0 0 0 1 3003.dat\n1 1 0 -36 0 1 0 0 0 1 0 0 0 1 3003.dat\n1 2 50 -36 30 0 0 1 0 1 0 -1 0 0 3020.dat\n"
       }
     },
     {
       "say": "再叠一块，颜色就齐了。",
       "durationHint": 2.8,
-      "camera": { "move": "dolly-in", "dolly": 0.9 },
+      "camera": {
+        "move": "dolly-in",
+        "dolly": 0.9
+      },
       "scene": {
         "animation": "hold",
-        "props": [{ "kind": "ground", "size": 0.7 }],
+        "props": [
+          {
+            "kind": "ground",
+            "size": 0.7
+          }
+        ],
         "ldraw": "1 71 -40 -12 -20 1 0 0 0 1 0 0 0 1 3004.dat\n1 4 0 -12 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 14 0 -36 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 15 0 -60 0 1 0 0 0 1 0 0 0 1 3020.dat\n"
       }
     }
-  ]
+  ],
+  "change": "观众遇见这一片积木地方，所以镜头只在新信息出现时动一下，其余停着看。"
 }

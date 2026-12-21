@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "title": "只留这一盏",
+  "title": "这一盏",
   "style": "lego",
   "theme": "ink",
   "aspect": "portrait",
@@ -9,45 +9,107 @@
   "seed": 3,
   "shots": [
     {
-      "say": "天黑了，小屋还亮着灯。",
-      "durationHint": 3.2,
-      "camera": { "move": "orbit", "orbitDeg": 12 },
-      "scene": {
-        "animation": "build",
-        "props": [
-          { "kind": "ground", "size": 1 },
-          { "kind": "house", "at": [0, 0] },
-          { "kind": "tree", "at": [6, 1] },
-          { "kind": "character", "at": [-2, 4] }
+      "say": "天黑了。砖一块一块落下，小屋亮了起来。他走到门口停下。最后，只灭了这一盏。",
+      "durationHint": 8.4,
+      "camera": {
+        "move": "static",
+        "orbitDeg": 0,
+        "path": [
+          {
+            "at": 0,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.2,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          },
+          {
+            "at": 0.46,
+            "move": "glance",
+            "subject": "lamp",
+            "motivation": "只留这一盏"
+          },
+          {
+            "at": 0.78,
+            "move": "glance",
+            "subject": "lamp",
+            "motivation": "只留这一盏"
+          },
+          {
+            "at": 0.92,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "看完回到原来的画面"
+          },
+          {
+            "at": 1,
+            "move": "follow",
+            "subject": "walker",
+            "motivation": "跟着走路的人"
+          }
         ]
-      }
-    },
-    {
-      "say": "他在树下停住了。",
-      "durationHint": 2.6,
-      "camera": { "move": "dolly-in", "dolly": 0.9 },
+      },
       "scene": {
-        "animation": "hold",
+        "animation": "play",
+        "beats": {
+          "build": [
+            0.05,
+            0.34
+          ],
+          "walk": [
+            0.4,
+            0.72
+          ],
+          "lightsOn": [
+            0.3,
+            0.4
+          ],
+          "lightsOut": [
+            0.78,
+            0.9
+          ]
+        },
         "props": [
-          { "kind": "ground", "size": 0.9 },
-          { "kind": "tree", "at": [1, 0] },
-          { "kind": "character", "at": [-1, 2] },
-          { "kind": "house", "at": [-4, -2] }
-        ]
-      }
-    },
-    {
-      "say": "今晚只留这一盏。",
-      "durationHint": 2.8,
-      "camera": { "move": "dolly-out", "dolly": 1.1 },
-      "scene": {
-        "animation": "hold",
-        "props": [
-          { "kind": "ground", "size": 1 },
-          { "kind": "house", "at": [0, 0] },
-          { "kind": "tree", "at": [6, -1] }
+          {
+            "kind": "ground",
+            "asset": "baseplate",
+            "size": 1.35
+          },
+          {
+            "kind": "house",
+            "asset": "cottage",
+            "at": [
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "tree",
+            "asset": "oak",
+            "at": [
+              8,
+              -1
+            ]
+          },
+          {
+            "kind": "character",
+            "asset": "minifig",
+            "at": [
+              -5,
+              5.05
+            ],
+            "to": [
+              -0.5,
+              4.95
+            ]
+          }
         ]
       }
     }
-  ]
+  ],
+  "change": "人遇见灭掉的那一盏，所以镜头只在新信息出现时动一下，其余停着看。"
 }

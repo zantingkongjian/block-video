@@ -1,0 +1,82 @@
+{
+  "output": "examples/sample/dusk.mp4",
+  "command": "node dist/cli.js render examples/dusk.txt -o examples/sample/dusk.mp4 --crf 18",
+  "style": "lego",
+  "theme": "dusk",
+  "quality": "standard",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration_s": 7.367,
+  "shots": [
+    {
+      "say": "黄昏了。路边的塔亮着一扇窗。他沿着路走到树下，停下。",
+      "start": 0,
+      "dur": 7.353
+    }
+  ],
+  "captions": 4,
+  "cues": [
+    {
+      "text": "黄昏了。",
+      "start": 0.42,
+      "end": 1.37
+    },
+    {
+      "text": "路边的塔亮着一扇窗。",
+      "start": 1.733,
+      "end": 3.595
+    },
+    {
+      "text": "他沿着路走到树下，",
+      "start": 3.945,
+      "end": 5.67
+    },
+    {
+      "text": "停下。",
+      "start": 5.795,
+      "end": 6.483
+    }
+  ],
+  "frames": 221,
+  "frames_limited": false,
+  "crf": 18,
+  "planner": "rules",
+  "tokens": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "encoder": "none"
+  },
+  "no_tts": false,
+  "no_bed": false,
+  "seed": 7,
+  "font": "Noto Sans SC",
+  "wall_s": 91.56,
+  "ffprobe": {
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "pix_fmt": "yuv420p",
+        "color_space": "bt709",
+        "r_frame_rate": "30/1",
+        "avg_frame_rate": "30/1"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "avg_frame_rate": "0/0"
+      }
+    ],
+    "format": {
+      "duration": "7.367000",
+      "size": "3636910",
+      "bit_rate": "3949406"
+    }
+  }
+}

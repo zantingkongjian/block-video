@@ -19,5 +19,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
-      - name: Render smoke
+      - name: Render smoke and evaluate
         run: node dist/cli.js render examples/smoke.storyboard.json -o out/smoke.mp4 --no-tts --no-bed --frames 4 --width 480 --height 854 --quality draft

@@ -12,7 +12,10 @@ import { writeBed, writeSilence } from "./audio/bed.js";
 import { resolveFont } from "./font.js";
 import { ffmpeg, ffprobe, filterPath, probeDuration } from "./ffmpeg.js";
 import { openRenderer, writeFrameSequence } from "./render/capture.js";
-import type { Quality, Storyboard, Style, ThemeName } from "./types.js";
+import type { Cue, Quality, Storyboard, Style, ThemeName } from "./types.js";
+import { ASSETS, ANIMATIONS } from "./library/catalog.js";
+import { measureLlmTokens, rulesTokens } from "./library/tokens.js";
+import { evaluate, type RenderMeta } from "./eval/run.js";
 
 interface Flags {
   output?: string;
@@ -39,6 +42,8 @@ interface Flags {
   at?: number;
   noBed: boolean;
   shot?: number;
+  video?: string;
+  noEval: boolean;
 }
 
 function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags } {
@@ -70,6 +75,8 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
       at: { type: "string" },
       "no-bed": { type: "boolean" },
       shot: { type: "string" },
+      video: { type: "string" },
+      "no-eval": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -80,9 +87,12 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
   node dist/cli.js render <storyboard.json|script.txt> -o out.mp4
   node dist/cli.js plan <script.txt> -o storyboard.json
   node dist/cli.js still <storyboard.json> --at 2.5 -o frame.jpg
+  node dist/cli.js eval <storyboard.json> --video out.mp4
+  node dist/cli.js tokens <script.txt|storyboard.json>
+  node dist/cli.js library
 
 常用参数
-  --style lego|voxel          --theme ink|paper|dusk|studio
+  --style lego|voxel          --theme ink|paper|dusk|studio|morning|overcast
   --aspect portrait|landscape --fps 30 --width --height
   --quality draft|standard|high
   --no-tts                    不联网配音，用 durationHint 计时
@@ -93,10 +103,12 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
   --frames N                  只渲前 N 帧（冒烟）
   --shot N                    只渲第 N 镜（从 0 起）
   --split                     另存每镜一个 mp4
-  --crf 20 --font file.otf --ldraw dir --cache dir
-  --keep-frames --seed 1
+  --crf 18 --font file.otf --ldraw dir --cache dir
+  --keep-frames --seed 1 --no-eval
 
-环境变量（可选，不设则走规则分镜）
+render 结束后会跑评估。评估失败则退出码为 1。--no-eval 可跳过。
+
+环境变量（可选，不设则走规则分镜，token 为 0）
   BLOCK_VIDEO_LLM_BASE  BLOCK_VIDEO_LLM_KEY  BLOCK_VIDEO_LLM_MODEL
 `);
     process.exit(values.help ? 0 : 1);
@@ -130,33 +142,45 @@ function readFlags(argv: string[]): { cmd: string; input?: string; flags: Flags 
       at: num(values.at),
       noBed: values["no-bed"] === true,
       shot: num(values.shot),
+      video: values.video,
+      noEval: values["no-eval"] === true,
     },
   };
 }
 
-async function loadBoard(input: string, flags: Flags): Promise<Storyboard> {
+interface Loaded {
+  board: Storyboard;
+  usage: RenderMeta["tokens"] & { planner: string; encoder: string };
+}
+
+async function loadBoard(input: string, flags: Flags): Promise<Loaded> {
   if (input.endsWith(".json")) {
-    const board = loadStoryboard(input);
-    return applyOverrides(board, flags);
+    return {
+      board: applyOverrides(loadStoryboard(input), flags),
+      usage: { planner: "storyboard", prompt: 0, completion: 0, encoder: "none" },
+    };
   }
   const text = readFileSync(input, "utf8");
   const planner = flags.planner || "rules";
   let board: Storyboard;
+  let usage: Loaded["usage"];
   if (planner === "llm") {
     const planned = await planWithLlm(text);
     board = planned.board;
+    usage = { planner: "llm", prompt: planned.promptTokens, completion: planned.completionTokens, encoder: "api" };
     console.log(`[plan] llm tokens in ${planned.promptTokens} out ${planned.completionTokens}`);
   } else {
     board = planWithRules(text, {
       style: flags.style === "voxel" || flags.style === "lego" ? flags.style : undefined,
       theme: isTheme(flags.theme) ? flags.theme : undefined,
     });
+    usage = { planner: "rules", prompt: 0, completion: 0, encoder: "none" };
   }
   const joined = normalizeScript(board.shots.map((s) => s.say).join(""));
   if (joined !== normalizeScript(text)) {
     throw new Error("分镜口播与原文不一致");
   }
-  return applyOverrides(parseStoryboard(board), flags);
+  return { board: applyOverrides(parseStoryboard(board), flags), usage };
 }
 
 function applyOverrides(board: Storyboard, flags: Flags): Storyboard {
@@ -179,7 +203,7 @@ function applyOverrides(board: Storyboard, flags: Flags): Storyboard {
 }
 
 function isTheme(v: string | undefined): v is ThemeName {
-  return v === "ink" || v === "paper" || v === "dusk" || v === "studio";
+  return v === "ink" || v === "paper" || v === "dusk" || v === "studio" || v === "morning" || v === "overcast";
 }
 
 function formatOf(board: Storyboard, flags: Flags): { width: number; height: number; fps: number } {
@@ -193,18 +217,49 @@ function formatOf(board: Storyboard, flags: Flags): { width: number; height: num
 
 async function main(): Promise<void> {
   const { cmd, input, flags } = readFlags(process.argv.slice(2));
+  if (cmd === "library") {
+    const primitives = ASSETS.filter((asset) => asset.layer === "primitive").length;
+    const kits = ASSETS.filter((asset) => asset.layer === "kit").length;
+    console.log(JSON.stringify({
+      count: ASSETS.length,
+      primitives,
+      kits,
+      note: "颜色和服装变体不算新零件。动画列在 animations，不计入 count。不足 200 是有意的：多放零件会拖慢软件渲染。见 docs/library.md。",
+      items: ASSETS.map((asset) => ({ id: asset.id, layer: asset.layer, label: asset.label, summary: asset.summary })),
+      animations: ANIMATIONS,
+    }, null, 2));
+    return;
+  }
   if (!input) throw new Error("缺少输入文件");
+  if (cmd === "tokens") {
+    const report = tokenReport(input);
+    console.log(JSON.stringify(report, null, 2));
+    return;
+  }
+  if (cmd === "eval") {
+    const video = flags.video || flags.output;
+    if (!video) throw new Error("eval 需要 --video out.mp4");
+    const board = loadStoryboard(input);
+    const meta = readMeta(video);
+    const result = await evaluate({ board, video, meta, seed: board.seed ?? 1 });
+    const evalPath = video.replace(/\.mp4$/i, "") + ".eval.json";
+    writeFileSync(evalPath, JSON.stringify(result, null, 2) + "\n");
+    console.log(result.summary);
+    console.log(evalPath);
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
   if (cmd === "plan") {
-    const board = await loadBoard(input, flags);
+    const { board, usage } = await loadBoard(input, flags);
     const out = flags.output || "storyboard.json";
     mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     writeFileSync(out, JSON.stringify(board, null, 2) + "\n");
-    console.log(out);
+    console.log(JSON.stringify({ output: out, planner: usage.planner, tokens: usage }));
     return;
   }
   if (cmd !== "render" && cmd !== "still") throw new Error("未知命令 " + cmd);
   const t0 = Date.now();
-  const board = await loadBoard(input, flags);
+  const { board, usage } = await loadBoard(input, flags);
   const fmt = formatOf(board, flags);
   const quality = (flags.quality as Quality) || "standard";
   if (!["draft", "standard", "high"].includes(quality)) throw new Error("quality 只能是 draft、standard、high");
@@ -292,7 +347,7 @@ async function main(): Promise<void> {
   if (font && cues.length) {
     vf.push(`ass=${filterPath(path.join(work, "subs.ass"))}:fontsdir=${filterPath(path.dirname(font.file))}`);
   }
-  vf.push("format=yuv420p");
+  vf.push("scale=in_range=pc:out_range=tv,format=yuv420p");
   await ffmpeg([
     "-framerate", String(fmt.fps),
     "-start_number", "0",
@@ -303,8 +358,10 @@ async function main(): Promise<void> {
     "-r", String(fmt.fps),
     "-c:v", "libx264",
     "-profile:v", "high",
+    "-preset", "slow",
     "-pix_fmt", "yuv420p",
-    "-crf", String(flags.crf ?? 20),
+    "-color_range", "tv",
+    "-crf", String(flags.crf ?? 18),
     "-colorspace", "bt709",
     "-color_primaries", "bt709",
     "-color_trc", "bt709",
@@ -315,24 +372,51 @@ async function main(): Promise<void> {
     "-movflags", "+faststart",
     path.resolve(output),
   ]);
-  if (flags.split) await splitShots(path.resolve(output), timings.shots, flags.crf ?? 20);
+  if (flags.split) await splitShots(path.resolve(output), timings.shots, flags.crf ?? 18);
   const probe = await ffprobe(path.resolve(output));
+  const crf = flags.crf ?? 18;
   const report = {
-    output: path.resolve(output),
-    command: `node dist/cli.js render ${input} -o ${output}`,
+    output: displayPath(output),
+    command: reportCommand(input, output, flags, crf),
     style, theme, quality,
     width: fmt.width, height: fmt.height, fps: fmt.fps,
     duration_s: Number(duration.toFixed(3)),
-    shots: board.shots.length,
+    shots: timings.shots.map((shot) => ({ say: shot.say, start: round3(shot.start), dur: round3(shot.dur) })),
     captions: cues.length,
+    cues: cues.map((cue) => ({ text: cue.text, start: round3(cue.start), end: round3(cue.end) })),
     frames: frameCount,
+    frames_limited: Boolean(flags.frames && flags.frames > 0),
+    crf,
+    planner: usage.planner,
+    tokens: {
+      prompt: usage.prompt ?? 0,
+      completion: usage.completion ?? 0,
+      total: (usage.prompt ?? 0) + (usage.completion ?? 0),
+      encoder: usage.encoder,
+    },
+    no_tts: flags.noTts,
+    no_bed: flags.noBed,
+    seed: board.seed ?? 1,
+    font: font?.family ?? null,
     wall_s: Number(((Date.now() - t0) / 1000).toFixed(2)),
     ffprobe: probe,
   };
   const reportPath = output.replace(/\.mp4$/i, "") + ".report.json";
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n");
   if (!flags.keepFrames) rmSync(work, { recursive: true, force: true });
-  console.log(JSON.stringify({ output: report.output, wall_s: report.wall_s, frames: frameCount, report: path.resolve(reportPath) }));
+  console.log(JSON.stringify({ output: report.output, wall_s: report.wall_s, frames: frameCount, report: path.resolve(reportPath), tokens: report.tokens }));
+  if (!flags.noEval) {
+    const result = await evaluate({
+      board,
+      video: path.resolve(output),
+      meta: report,
+      seed: board.seed ?? 1,
+    });
+    const evalPath = output.replace(/\.mp4$/i, "") + ".eval.json";
+    writeFileSync(evalPath, JSON.stringify(result, null, 2) + "\n");
+    console.log(result.summary);
+    if (!result.ok) throw new Error("评估未通过，见 " + evalPath);
+  }
 }
 
 async function timeShots(board: Storyboard, flags: Flags, voice: string, rate: string, cache: string) {
@@ -403,6 +487,44 @@ async function concatVoices(files: string[], shots: ShotTiming[], total: number,
   const mixIn = shots.map((_, i) => `[v${i}]`).join("");
   const filter = `${parts.join(";")};${mixIn}amix=inputs=${shots.length}:normalize=0:duration=longest,apad=pad_dur=${Math.max(0, total).toFixed(3)}[o]`;
   await ffmpeg([...args, "-filter_complex", filter, "-map", "[o]", "-t", (total + 0.05).toFixed(3), "-ar", "48000", "-ac", "2", out]);
+}
+
+function displayPath(p: string): string {
+  const abs = path.resolve(p);
+  const rel = path.relative(process.cwd(), abs);
+  return rel.startsWith("..") || path.isAbsolute(rel) ? abs : rel;
+}
+
+function reportCommand(input: string, output: string, flags: Flags, crf: number): string {
+  const parts = ["node dist/cli.js render", input, "-o", output, "--crf", String(crf)];
+  if (flags.quality && flags.quality !== "standard") parts.push("--quality", flags.quality);
+  if (flags.noTts) parts.push("--no-tts");
+  if (flags.noBed) parts.push("--no-bed");
+  if (flags.frames) parts.push("--frames", String(flags.frames));
+  if (flags.width) parts.push("--width", String(flags.width));
+  if (flags.height) parts.push("--height", String(flags.height));
+  return parts.join(" ");
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+function tokenReport(input: string): unknown {
+  if (input.endsWith(".json")) {
+    return { input, rules: rulesTokens(), note: "分镜 JSON 不再经过规划，中间步骤 token 为 0。" };
+  }
+  const script = readFileSync(input, "utf8");
+  return { input, rules: rulesTokens(), llm_if_enabled: measureLlmTokens(script) };
+}
+
+function readMeta(video: string): RenderMeta | undefined {
+  const reportPath = video.replace(/\.mp4$/i, "") + ".report.json";
+  try {
+    return JSON.parse(readFileSync(reportPath, "utf8")) as RenderMeta;
+  } catch {
+    return undefined;
+  }
 }
 
 function shotAt(shots: ShotTiming[], t: number): ShotTiming {
